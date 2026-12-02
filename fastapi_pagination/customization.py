@@ -39,6 +39,7 @@ from typing import (
     ClassVar,
     Generic,
     Protocol,
+    Self,
     TypeAlias,
     TypeVar,
     cast,
@@ -49,7 +50,7 @@ from typing import (
 from fastapi import Query
 from fastapi.params import Param
 from pydantic import BaseModel, ConfigDict, RootModel, create_model
-from typing_extensions import Self, Unpack
+from typing_extensions import Unpack
 
 from .api import response
 from .bases import AbstractPage, AbstractParams, BaseAbstractPage, BaseRawParams

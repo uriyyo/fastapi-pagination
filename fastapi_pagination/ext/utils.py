@@ -7,9 +7,7 @@ __all__ = [
 ]
 
 from collections.abc import Sequence
-from typing import Any, Protocol, TypeVar, cast
-
-from typing_extensions import Self
+from typing import Any, Protocol, Self, TypeVar, cast
 
 from fastapi_pagination.bases import RawParams
 

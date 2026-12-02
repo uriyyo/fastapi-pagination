@@ -3,12 +3,11 @@ __all__ = ["apaginate", "paginate"]
 from collections.abc import Generator, Mapping, Sequence
 from contextlib import contextmanager
 from functools import partial
-from typing import Any, TypeAlias, cast
+from typing import Any, LiteralString, TypeAlias, cast
 
 from psycopg import AsyncConnection, AsyncCursor, Connection, Cursor
 from psycopg.rows import AsyncRowFactory, RowFactory, tuple_row
 from psycopg.sql import SQL, Composed
-from typing_extensions import LiteralString
 
 from fastapi_pagination.bases import AbstractParams, RawParams
 from fastapi_pagination.config import Config

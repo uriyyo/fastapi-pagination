@@ -8,11 +8,10 @@ __all__ = [
 from collections.abc import Callable, Iterable
 from contextlib import AsyncExitStack, asynccontextmanager
 from dataclasses import dataclass, field, replace
-from typing import TYPE_CHECKING, Any, Generic, TypeVar
+from typing import TYPE_CHECKING, Any, Generic, Self, TypeVar
 
 from fastapi import FastAPI
 from pydantic import BaseModel
-from typing_extensions import Self
 
 from fastapi_pagination import LimitOffsetPage, Page, add_pagination
 from fastapi_pagination.bases import AbstractPage

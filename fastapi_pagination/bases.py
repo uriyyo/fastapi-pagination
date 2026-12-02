@@ -20,10 +20,11 @@ from typing import (
     Any,
     ClassVar,
     Generic,
+    Self,
 )
 
 from pydantic import BaseModel, ConfigDict, PydanticUndefinedAnnotation
-from typing_extensions import Self, TypeIs, TypeVar
+from typing_extensions import TypeIs, TypeVar
 
 from .types import Cursor, GreaterEqualZero, ParamsType
 
