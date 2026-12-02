@@ -8,10 +8,9 @@ __all__ = [
 ]
 
 from dataclasses import dataclass, field, replace
-from typing import TYPE_CHECKING, TypeVar
+from typing import TYPE_CHECKING, Self, TypeVar
 
 import pytest
-from typing_extensions import Self
 
 from .reflect import collect_case_types
 from .types import PaginationCaseType
