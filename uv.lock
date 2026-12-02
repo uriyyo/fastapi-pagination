@@ -1167,7 +1167,7 @@ wheels = [
 
 [[package]]
 name = "fastapi-pagination"
-version = "0.16.3"
+version = "0.16.4"
 source = { editable = "." }
 dependencies = [
     { name = "fastapi", version = "0.162.5", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.11'" },
