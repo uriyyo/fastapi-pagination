@@ -1768,7 +1768,7 @@ wheels = [
 
 [[package]]
 name = "piccolo"
-version = "1.39.0"
+version = "1.40.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "black" },
@@ -1779,9 +1779,9 @@ dependencies = [
     { name = "targ" },
     { name = "typing-extensions" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/aa/6f/da5e55d42bc5cb1db0a4b3c878bb37dbe4927f0445f1843e7bfb3c905692/piccolo-1.39.0.tar.gz", hash = "sha256:48a0624a0420a540e0e39cee31a208aedf1bbe308f56c68397285b80e1c43380", size = 316722, upload-time = "2026-10-28T17:42:17.655Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/52/71/92286d9cfa05dc7d743501cd8b31386cc65d9f721d3254c1e3e345f1d335/piccolo-1.40.0.tar.gz", hash = "sha256:698069725c1e200749ad94d932f968d087dc6874ed3b03a4cbe55d835b67f6a2", size = 317941, upload-time = "2026-12-03T14:01:43.233Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/52/ba/54c1ba5c4e14ac0e3263d46b972044ac2591eb773dad1dac349a6774b741/piccolo-1.39.0-py3-none-any.whl", hash = "sha256:fbcd93a02595890f06cc5510b81f5db0e7cd02ee2a0b25c2cbed58596327b9d6", size = 441700, upload-time = "2026-10-28T17:42:16.126Z" },
+    { url = "https://files.pythonhosted.org/packages/5c/58/00eebf2f9fdd16156d9009e7c7ca5aa0bd6d590ee15abfead429b6cd9589/piccolo-1.40.0-py3-none-any.whl", hash = "sha256:c44a819ae528c8e45a3d8ba41fd56c19ae57a836c45f6427ba5c652ed05088c5", size = 443026, upload-time = "2026-12-03T14:01:41.587Z" },
 ]
 
 [[package]]
