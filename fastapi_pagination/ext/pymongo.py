@@ -332,8 +332,9 @@ def paginate(
                 lambda raw_params: collection.find(
                     query_filter,
                     filter_fields,
-                    skip=raw_params.offset,
-                    limit=raw_params.limit,
+                    # pymongo rejects None here, 0 means no skip and no limit
+                    skip=raw_params.offset or 0,
+                    limit=raw_params.limit or 0,
                     sort=sort,
                     **kwargs,
                 ).to_list()
@@ -375,8 +376,9 @@ async def apaginate(
                 lambda raw_params: collection.find(
                     query_filter,
                     filter_fields,
-                    skip=raw_params.offset,
-                    limit=raw_params.limit,
+                    # pymongo rejects None here, 0 means no skip and no limit
+                    skip=raw_params.offset or 0,
+                    limit=raw_params.limit or 0,
                     sort=sort,
                     **kwargs,
                 ).to_list()

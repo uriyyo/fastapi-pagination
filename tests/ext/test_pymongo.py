@@ -65,7 +65,7 @@ class TestPymongo(_BasePymongoSuite, BasePaginationTestSuite):
     def app(self, builder, db_client, paginate_func):
         builder = builder.new()
 
-        @builder.both.default
+        @builder.both.default.optional
         async def route():
             return await maybe_async(paginate_func(db_client.test.users))
 
