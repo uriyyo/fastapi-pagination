@@ -1,14 +1,22 @@
 version: 2
+multi-ecosystem-groups:
+  all-deps:
+    schedule:
+      interval: weekly
+      day: monday
+      time: "03:00"
+    assignees:
+      - "uriyyo"
 updates:
 - package-ecosystem: uv
   directory: "/"
   schedule:
-    interval: daily
-    time: "03:00"
-  open-pull-requests-limit: 10
-  assignees:
-    - "uriyyo"
+    interval: weekly
+  multi-ecosystem-group: all-deps
+  patterns: ["*"]
 - package-ecosystem: github-actions
   directory: "/"
   schedule:
-    interval: daily
+    interval: weekly
+  multi-ecosystem-group: all-deps
+  patterns: ["*"]
