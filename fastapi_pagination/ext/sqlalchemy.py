@@ -14,7 +14,7 @@ from collections import namedtuple
 from collections.abc import Mapping, Sequence
 from contextlib import suppress
 from functools import partial
-from typing import TYPE_CHECKING, Any, Generic, Literal, TypeAlias, TypeVar, cast, overload
+from typing import TYPE_CHECKING, Any, Generic, Literal, TypeAlias, TypeVar, TypeVarTuple, cast, overload
 
 from sqlalchemy import func, select, text
 from sqlalchemy.engine import Connection
@@ -23,7 +23,7 @@ from sqlalchemy.orm import Query, Session, aliased, scoped_session
 from sqlalchemy.sql import CompoundSelect, Select
 from sqlalchemy.sql.elements import ColumnElement, TextClause
 from sqlalchemy.sql.util import ColumnAdapter
-from typing_extensions import TypeVarTuple, deprecated
+from typing_extensions import deprecated
 
 from fastapi_pagination.api import create_page
 from fastapi_pagination.bases import AbstractParams, CursorRawParams, RawParams

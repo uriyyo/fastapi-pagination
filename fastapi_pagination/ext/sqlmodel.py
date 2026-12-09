@@ -4,13 +4,13 @@ __all__ = ["apaginate", "paginate"]
 
 from collections.abc import Awaitable, Callable, Mapping
 from functools import wraps
-from typing import TYPE_CHECKING, Any, Generic, TypeVar, overload
+from typing import TYPE_CHECKING, Any, Generic, ParamSpec, TypeVar, overload
 
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncSession, async_scoped_session
 from sqlalchemy.util import await_only
 from sqlmodel import Session, SQLModel, select
 from sqlmodel.sql.expression import Select, SelectOfScalar
-from typing_extensions import ParamSpec, TypeAliasType
+from typing_extensions import TypeAliasType
 
 from fastapi_pagination.bases import AbstractParams
 from fastapi_pagination.config import Config

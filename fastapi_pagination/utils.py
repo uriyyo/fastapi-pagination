@@ -20,9 +20,9 @@ import functools
 import inspect
 import warnings
 from collections.abc import Awaitable, Callable, Sequence
-from typing import TYPE_CHECKING, Annotated, Any, Literal, TypeVar, cast, get_origin, overload
+from typing import TYPE_CHECKING, Annotated, Any, Literal, ParamSpec, TypeVar, cast, get_origin, overload
 
-from typing_extensions import ParamSpec, TypeIs
+from typing_extensions import TypeIs
 
 from .types import (
     AdditionalData,

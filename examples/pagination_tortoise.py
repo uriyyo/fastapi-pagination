@@ -6,12 +6,13 @@ from typing import TYPE_CHECKING, Any
 import uvicorn
 from faker import Faker
 from fastapi import FastAPI
-from fastapi_pagination import LimitOffsetPage, Page, add_pagination
-from fastapi_pagination.ext.tortoise import apaginate
 from tortoise import Model
 from tortoise.contrib.fastapi import RegisterTortoise  # requires 'tortoise-orm>0.21.0'
 from tortoise.contrib.pydantic import PydanticModel, pydantic_model_creator
 from tortoise.fields import IntField, TextField
+
+from fastapi_pagination import LimitOffsetPage, Page, add_pagination
+from fastapi_pagination.ext.tortoise import apaginate
 
 
 class User(Model):

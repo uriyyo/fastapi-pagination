@@ -1,6 +1,7 @@
+from collections.abc import Iterator
 from datetime import date
 from pathlib import Path
-from typing import Any, Iterator, Dict, TypeVar
+from typing import Any, TypeVar
 
 from faker import Faker
 from fastapi import Depends, FastAPI, Request
@@ -48,7 +49,7 @@ def get_db() -> Iterator[Session]:
         yield session
 
 
-def user_data(id_: int) -> Dict[str, Any]:
+def user_data(id_: int) -> dict[str, Any]:
     return {
         "id": id_ + 1,
         "profile_pic": f"https://api.dicebear.com/8.x/croodles/svg?seed={id_ + 1}",

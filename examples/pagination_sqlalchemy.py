@@ -1,5 +1,6 @@
+from collections.abc import Iterator
 from contextlib import asynccontextmanager
-from typing import Any, Iterator
+from typing import Any
 
 import uvicorn
 from faker import Faker
