@@ -2,7 +2,7 @@ Different relationship loading types can be used together with `fastapi-paginati
 
 Here is an example of how to use `joinedload`, `subqueryload`, and `selectinload` with `fastapi-pagination`:
 
-```py
+```py run
 from __future__ import annotations
 
 from typing import Any

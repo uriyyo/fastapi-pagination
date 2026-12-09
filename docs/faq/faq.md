@@ -2,7 +2,7 @@
 
 To change default size of page params, you can use `CustomizedPage` and `UseParamsFields` customizer:
 
-```py
+```py run requests="GET /nums"
 from typing import TypeVar
 
 from fastapi import FastAPI, Query
@@ -23,7 +23,6 @@ CustomPage = CustomizedPage[
 ]
 
 
-# req: GET /nums
 @app.get("/nums")
 async def get_nums() -> CustomPage[int]:
     return paginate(range(1_000))

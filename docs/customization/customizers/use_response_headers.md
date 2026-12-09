@@ -1,6 +1,6 @@
 `UseResponseHeaders` allows to add custom headers to the response based on page instance.
 
-```py
+```py run
 from typing import TypeVar
 
 from fastapi import FastAPI, Query

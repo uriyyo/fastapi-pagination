@@ -1,6 +1,6 @@
 `UseFieldAliases` allows you to change default names of fields in a `Page` class when it is serialized.
 
-```py
+```py run requests="GET /nums?size=5&page=2"
 from typing import TypeVar
 
 from fastapi import FastAPI
@@ -23,7 +23,6 @@ CustomPage = CustomizedPage[
     ),
 ]
 
-# req: GET /nums?size=5&page=2
 @app.get("/nums")
 async def get_nums() -> CustomPage[int]:
     return paginate(range(1_000))

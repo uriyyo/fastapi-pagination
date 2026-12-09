@@ -14,7 +14,7 @@ It can work for both `sync` and `async` SQLAlchemy engines.
 
 ## `subquery_count` param
 
-```py
+```py run
 from sqlalchemy import create_engine, select
 from sqlalchemy.orm import DeclarativeBase, MappedAsDataclass, Mapped, Session, mapped_column
 
@@ -61,7 +61,7 @@ paginate(session, select(User), subquery_count=True)
 
 ## `count_query` param
 
-```py
+```py run
 from sqlalchemy import create_engine, select, literal
 from sqlalchemy.orm import DeclarativeBase, MappedAsDataclass, Mapped, Session, mapped_column
 
@@ -120,7 +120,7 @@ and page creation.
 * `"unwrap"` - will always unwrap row, even if it contains multiple elements.
 * `"no-unwrap"` - will never unwrap row, even if it contains only one element.
 
-```py
+```py run
 from pydantic import BaseModel
 from sqlalchemy import create_engine, select
 from sqlalchemy.orm import DeclarativeBase, MappedAsDataclass, Mapped, Session, mapped_column

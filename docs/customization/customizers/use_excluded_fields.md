@@ -2,7 +2,7 @@
 
 Here is an example of how you remove `size`, `page`, `pages` and `total` fields from the `Page` class:
 
-```py
+```py run requests="GET /nums?size=5&page=2"
 from typing import TypeVar
 
 from fastapi import FastAPI
@@ -19,7 +19,6 @@ CustomPage = CustomizedPage[
     UseExcludedFields("size", "page", "pages", "total"),
 ]
 
-# req: GET /nums?size=5&page=2
 @app.get("/nums")
 async def get_nums() -> CustomPage[int]:
     return paginate(range(1_000))

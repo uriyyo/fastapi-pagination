@@ -1,6 +1,6 @@
 Here is an example:
 
-```py
+```py run requests="GET /users?page=2&size=10"
 from fastapi import FastAPI
 from fastapi_pagination import Page, add_pagination, paginate
 
@@ -8,7 +8,6 @@ app = FastAPI()
 add_pagination(app)
 
 
-# req: GET /users?page=2&size=10
 @app.get("/users")
 async def get_users() -> Page[int]:
     return paginate([*range(100)])
@@ -31,13 +30,12 @@ Steps:
 
 The example above will be equal to the following vanilla FastAPI code:
 
-```py
+```py run requests="GET /users?page=2&size=10"
 from fastapi import FastAPI, Depends
 from fastapi_pagination import Page, Params, paginate, set_page
 
 app = FastAPI()
 
-# req: GET /users?page=2&size=10
 @app.get("/users")
 async def get_users(params: Params = Depends()) -> Page[int]:
     set_page(Page[int])

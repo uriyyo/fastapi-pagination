@@ -19,14 +19,13 @@ add_pagination(app)  # that's all folks!
 `pagination_ctx` is a function that allows to set a page context for route, it accepts page type, params type and
 items transformer as arguments.
 
-```py
+```py run requests="GET /users?page=2&size=10"
 from fastapi import FastAPI, Depends
 from fastapi_pagination import Page, Params, paginate
 from fastapi_pagination.api import pagination_ctx
 
 app = FastAPI()
 
-# req: GET /users?page=2&size=10
 @app.get(
     "/users",
     dependencies=[
@@ -66,7 +65,7 @@ with set_page(Page[str]):
 function or use `Page` class as a default page type. `create_page` function accepts 1 required argument `items`,
 1 required keyword argument `params` and 1 optional keyword argument `total`.
 
-```py
+```py run
 from fastapi_pagination import Page, Params
 from fastapi_pagination.api import set_page, create_page
 
@@ -81,7 +80,7 @@ print(page.model_dump_json(indent=4))
 `pagination_items` is a function that allows to get current pagination items. It can be useful when you need to get
 current items in a specific context. Here is an example of how it can be used:
 
-```py
+```py run requests="GET /nums?page=2&size=10"
 from __future__ import annotations
 from typing import TypeVar, Generic, Sequence, Optional, Any
 
@@ -118,7 +117,6 @@ class MyPageResponse(AbstractPage[T]):
 app = FastAPI()
 add_pagination(app)
 
-# req: GET /nums?page=2&size=10
 @app.get("/nums")
 async def route() -> MyPageResponse[int]:
     return paginate([*range(100)])
@@ -148,7 +146,7 @@ with set_params(Params(page=3, size=20)):
 In case if `set_params` was called before, then `resolve_params` will return the same params as `set_params` was called with.
 If `resolve_params` was called with param `params` argument, then this argument will be returned.
 
-```py
+```py run
 from fastapi_pagination import Params
 from fastapi_pagination.api import resolve_params, set_params
 
@@ -181,7 +179,7 @@ with set_items_transformer(lambda items: [x * 3 for x in items]):
 `resolve_items_transformer` is a function that allows to get current items transformer.
 It works similar to how `resolve_params` function works.
 
-```py
+```py run
 from dataclasses import dataclass
 from fastapi_pagination.api import resolve_items_transformer, set_items_transformer
 
@@ -209,7 +207,7 @@ print(resolve_items_transformer(Transformer("quadruple", 4)))
 sync and async items transformation.
 
 Sync items transformation:
-```py
+```py run
 from fastapi_pagination.api import (
     set_items_transformer,
     apply_items_transformer,
@@ -228,7 +226,7 @@ print(f"{r2=}")
 
 
 Async items transformation:
-```py
+```py run
 from fastapi_pagination.api import (
     set_items_transformer,
     apply_items_transformer,
@@ -257,7 +255,7 @@ print(f"{r2=}")
 `response` and `request` are functions that allow to get current response and request objects.
 It can be useful when you need to add information some information to `response` or get information about `request`.
 
-```py
+```py run requests="GET /nums?page=2&size=10"
 from fastapi import FastAPI
 from fastapi_pagination import Page, add_pagination, paginate
 from fastapi_pagination.api import response, request
@@ -266,7 +264,6 @@ app = FastAPI()
 add_pagination(app)
 
 
-# req: GET /nums?page=2&size=10
 @app.get("/nums")
 async def get_nums() -> Page[int]:
     print({**request().headers})

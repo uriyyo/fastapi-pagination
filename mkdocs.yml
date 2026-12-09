@@ -46,8 +46,7 @@ theme:
     repo: fontawesome/brands/github
 
 extra_javascript:
-  #  - 'http://localhost:8001/run_code_main.js'
-  - 'https://uriyyo.github.io/mkdocs-run-code/run_code_main.js'
+  - zensical-playground/host.js  # copied in by `python -m zensical_playground docs/zensical-playground`
 
 nav:
   - "General": index.md
@@ -93,8 +92,6 @@ nav:
           - "Relationships": integrations/sqlalchemy/relationships.md
       - "Peewee": integrations/peewee.md
 
-  - "Migration to v0.13.x": "v0_13_migration.md"
-  - "Migration to v0.14.x": "v0_14_migration.md"
   - "Migration to v0.16.x": "v0_16_migration.md"
   - "FAQ":
       - "FAQ": faq/faq.md
@@ -108,10 +105,28 @@ markdown_extensions:
       title: Page contents
   - admonition
   - pymdownx.details
-  - pymdownx.superfences
   - pymdownx.highlight:
       pygments_lang_class: true
   - pymdownx.extra
+  # after pymdownx.extra, which registers a default superfences that would replace this one
+  - pymdownx.superfences:
+      custom_fences:
+        - name: py
+          class: py
+          validator: !!python/name:zensical_playground.validator
+          format: !!python/name:zensical_playground.formatter
+        - name: python
+          class: python
+          validator: !!python/name:zensical_playground.validator
+          format: !!python/name:zensical_playground.formatter
+  # Runnable snippets' settings; setup paths are relative to zensical-playground/host.js.
+  - zensical_playground:
+      packages: [fastapi-pagination, sqlakeyset]
+      extensions: [asgi, sqlalchemy]  # the SQL each paginated query runs shows with its response
+      setup: [../js/zensical_playground_setup.py]
+      warmup: visible
+      shared_worker: true
+      rich_print: true
   - pymdownx.emoji:
       emoji_index: !!python/name:material.extensions.emoji.twemoji
       emoji_generator: !!python/name:material.extensions.emoji.to_svg

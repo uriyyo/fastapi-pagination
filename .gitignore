@@ -137,3 +137,6 @@ dmypy.json
 
 # ruff
 .ruff_cache/
+
+# zensical-playground page scripts, copied in at docs build time
+docs/zensical-playground/

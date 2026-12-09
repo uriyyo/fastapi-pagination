@@ -64,7 +64,7 @@ async def get_users(params: Params = Depends()):
 
 ### Sync Usage
 
-```py
+```py run
 from peewee import Model, TextField, IntegerField, SqliteDatabase
 
 from fastapi_pagination import set_params, set_page, Page, Params
@@ -127,8 +127,8 @@ print(page)
 
 ### Prefetch Usage
 
-```py
-from peewee import Model, TextField, IntegerField, ForeignKeyField
+```py run
+from peewee import Model, TextField, IntegerField, ForeignKeyField, SqliteDatabase
 
 from fastapi_pagination import set_params, set_page, Page, Params
 from fastapi_pagination.ext.peewee import paginate

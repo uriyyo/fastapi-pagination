@@ -7,14 +7,13 @@ already in memory.
 
 The default `paginate` function is used to paginate the data that is already in memory.
 
-```py
+```py run requests="GET /nums?page=2&size=10"
 from fastapi import FastAPI
 from fastapi_pagination import add_pagination, paginate, Page
 
 app = FastAPI()
 add_pagination(app)
 
-# req: GET /nums?page=2&size=10
 @app.get("/nums")
 async def get_users() -> Page[int]:
     return paginate(range(200))
@@ -59,7 +58,7 @@ For `fastapi_pagination.async_paginator.apaginate`, `additional_data` can also b
 If you want to use async pagination, you can use `apaginate` from the `fastapi_pagination.async_paginator` module.
 It exists to be able to use async `transformer` function.
 
-```py
+```py run requests="GET /nums?page=2&size=10"
 from fastapi import FastAPI
 from fastapi_pagination import add_pagination, Page
 from fastapi_pagination.async_paginator import apaginate
@@ -67,7 +66,6 @@ from fastapi_pagination.async_paginator import apaginate
 app = FastAPI()
 add_pagination(app)
 
-# req: GET /nums?page=2&size=10
 @app.get("/nums")
 async def get_users() -> Page[int]:
     return await apaginate(range(200))
@@ -96,7 +94,7 @@ async def get_async_users() -> CustomPage[int]:
 If you have iterable generator, and you want to paginate it, you can use `paginate`
 from `fastapi_pagination.iterables` function.
 
-```py
+```py run requests="GET /nums?page=2&size=10"
 from typing import Iterable
 
 from fastapi import FastAPI
@@ -111,8 +109,7 @@ def nums() -> Iterable[int]:
         yield i
 
 
-# req: GET /nums?page=2&size=10
 @app.get("/nums")
 async def get_users() -> Page[int]:
-    return paginate(nums())
+    return paginate(nums(), total=200)  # a generator has no len(), so pass the total
 ```
