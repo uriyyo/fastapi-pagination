@@ -22,7 +22,7 @@ to a plain list:
 [6, 7, 8, 9, 10]
 ```
 
-```py run requests="GET /nums?size=5&page=2"
+```py
 from typing import TypeVar
 
 from fastapi import FastAPI
@@ -40,6 +40,7 @@ CustomPage = CustomizedPage[
 ]
 
 
+# req: GET /nums?size=5&page=2
 # rsp: [6, 7, 8, 9, 10]
 @app.get("/nums")
 async def get_nums() -> CustomPage[int]:

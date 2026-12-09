@@ -18,7 +18,7 @@ and names `page` and `size` are used for the page number and the number of items
 
 Example:
 
-```py run
+```py
 from fastapi_pagination import paginate, set_page, set_params
 from fastapi_pagination.default import Page, Params
 
@@ -48,7 +48,7 @@ the starting point `offset`. This method is straightforward and easy to implemen
 
 Example:
 
-```py run
+```py
 from fastapi_pagination import paginate, set_page, set_params
 from fastapi_pagination.limit_offset import LimitOffsetParams, LimitOffsetPage
 
@@ -76,7 +76,7 @@ This method is more efficient for large datasets and provides consistent results
 - More complex to implement.
 - Requires a unique and sequential field to act as the cursor.
 
-```py run
+```py
 from pydantic import BaseModel
 from sqlalchemy import create_engine, select
 from sqlalchemy.orm import DeclarativeBase, Mapped, Session, mapped_column

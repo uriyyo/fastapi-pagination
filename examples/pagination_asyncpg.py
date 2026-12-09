@@ -1,6 +1,6 @@
+from contextlib import asynccontextmanager
 from typing import Any
 
-from contextlib import asynccontextmanager
 import uvicorn
 from asyncpg import Pool, create_pool
 from faker import Faker

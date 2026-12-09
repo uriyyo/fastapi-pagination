@@ -1,13 +1,13 @@
+from collections.abc import Iterator
 from contextlib import asynccontextmanager
-from typing import Any, AsyncIterator
-from typing import Any, Iterator
+from typing import Any
 
 import uvicorn
 from faker import Faker
 from fastapi import Depends, FastAPI
 from pydantic import BaseModel
 from sqlalchemy import select
-from sqlalchemy.ext.asyncio import create_async_engine, AsyncSession
+from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
 from sqlalchemy.orm import DeclarativeBase, Mapped, MappedAsDataclass, mapped_column
 
 from fastapi_pagination import LimitOffsetPage, Page, add_pagination
@@ -60,6 +60,7 @@ async def get_db() -> Iterator[AsyncSession]:
     db = AsyncSession(engine)
     async with db.begin():
         yield db
+
 
 app = FastAPI(lifespan=lifespan)
 add_pagination(app)

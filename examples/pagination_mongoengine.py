@@ -1,5 +1,6 @@
+from collections.abc import Generator
 from contextlib import asynccontextmanager
-from typing import Any, Dict, Generator
+from typing import Any
 
 import uvicorn
 from bson.objectid import ObjectId
@@ -27,7 +28,7 @@ class PydanticObjectId(ObjectId):
         return str(v)
 
     @classmethod
-    def __modify_schema__(cls, field_schema: Dict[str, Any]) -> None:
+    def __modify_schema__(cls, field_schema: dict[str, Any]) -> None:
         field_schema.update(type="string")
 
 

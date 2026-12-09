@@ -1,6 +1,6 @@
 `UseAdditionalFields` allows you to add additional fields to a `Page` class.
 
-```py run requests="GET /nums?size=5&page=2; GET /nums?size=5&page=2&is_admin=true"
+```py
 from typing import TypeVar
 
 from fastapi import FastAPI
@@ -23,6 +23,8 @@ CustomPage = CustomizedPage[
     ),
 ]
 
+# req: GET /nums?size=5&page=2
+# req: GET /nums?size=5&page=2&is_admin=true
 @app.get("/nums")
 async def get_nums(is_admin: bool = False) -> CustomPage[int]:
     return paginate(

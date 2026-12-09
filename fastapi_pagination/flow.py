@@ -11,9 +11,9 @@ __all__ = [
 
 from collections.abc import Awaitable, Callable, Generator
 from functools import wraps
-from typing import Any, TypeAlias, cast, overload
+from typing import Any, ParamSpec, TypeAlias, cast, overload
 
-from typing_extensions import ParamSpec, TypeVar
+from typing_extensions import TypeVar
 
 from fastapi_pagination.utils import await_if_coro, is_coro
 

@@ -5,7 +5,7 @@ SQLite, MySQL, PostgreSQL, and Oracle.
 
 `fastapi-pagination` provides `paginate` that allows you to paginate `sqlalchemy` queries easily.
 
-```py run
+```py
 from sqlalchemy import create_engine, select
 from sqlalchemy.orm import DeclarativeBase, MappedAsDataclass, Mapped, Session, mapped_column
 

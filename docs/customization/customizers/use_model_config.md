@@ -1,6 +1,6 @@
 `UseModelConfig` is a customizer that allows you to change `pydantic` model configuration for a `Page` class.
 
-```py run requests="GET /nums?pageSize=5&pageNumber=2"
+```py
 from typing import TypeVar
 
 from fastapi import FastAPI
@@ -21,6 +21,7 @@ CustomPage = CustomizedPage[
     ),
 ]
 
+# req: GET /nums?pageSize=5&pageNumber=2
 @app.get("/nums")
 async def get_nums() -> CustomPage[str]:
     return paginate([*ascii_lowercase])
