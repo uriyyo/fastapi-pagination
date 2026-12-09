@@ -3,7 +3,7 @@ from examples.pagination_databases import UsersIt's possible to combine multiple
 Here is an example:
 
 
-```py run requests="GET /nums"
+```py
 from typing import TypeVar
 
 from fastapi import FastAPI, Query
@@ -38,6 +38,7 @@ CustomPage = CustomizedPage[
     ),
 ]
 
+# req: GET /nums
 @app.get("/nums")
 async def get_nums() -> CustomPage[int]:
     return paginate(range(1_000))

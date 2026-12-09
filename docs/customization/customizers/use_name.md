@@ -3,7 +3,7 @@ This customizer is useful when you want to set the name of the generated class t
 
 By default, when you use `CustomizedPage` class name will be changed to `${class_name}Customized`.
 
-```py run
+```py
 from typing import TypeVar
 
 from fastapi_pagination import Page

@@ -2,7 +2,7 @@
 
 Here is an example of how to use it:
 
-```py run
+```py
 from typing import TypeVar
 
 from sqlalchemy import create_engine, select

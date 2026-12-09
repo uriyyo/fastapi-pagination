@@ -5,7 +5,7 @@ In most cases, you will find the customizer you need in the `fastapi_pagination.
 `CustomizedPage` works similar to how `typing.Annotated` works, but as arguments it accepts instances of the `PageCustomizer` protocol.
 
 Here is an example of how to increase the default size of params:
-```py run requests="GET /nums"
+```py
 from typing import TypeVar
 
 from fastapi import FastAPI, Query
@@ -24,6 +24,7 @@ CustomPage = CustomizedPage[
     ),
 ]
 
+# req: GET /nums
 @app.get("/nums")
 async def get_nums() -> CustomPage[int]:
     return paginate(range(1_000))

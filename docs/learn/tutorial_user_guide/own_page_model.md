@@ -5,7 +5,7 @@ You will need to implement `create` abstract classmethod.
 
 Also,you need to create your own `Params` model or to use one of the existing ones.
 
-```py run
+```py
 from __future__ import annotations
 from typing import TypeVar, Generic, Any, Sequence, Optional
 

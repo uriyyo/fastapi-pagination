@@ -1,6 +1,6 @@
 `UseFieldTypeAnnotations` allows you to update type annotations of the fields in the `Page` class.
 
-```py run requests="GET /nums?size=5&page=2"
+```py
 from typing import TypeVar
 
 from fastapi import FastAPI
@@ -19,6 +19,7 @@ CustomPage = CustomizedPage[
     )
 ]
 
+# req: GET /nums?size=5&page=2
 @app.get("/nums")
 async def get_nums() -> CustomPage[int]:
     return paginate(range(1_000))

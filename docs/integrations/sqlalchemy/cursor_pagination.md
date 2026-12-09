@@ -1,7 +1,7 @@
 `sqlalchemy` extension supports cursor pagination. It provides `CursorPage` and `CursorParams` classes to paginate
 `sqlalchemy` queries using cursor-based pagination. Under the hood, it uses the `sqlakeyset` library to handle cursor.
 
-```py run
+```py
 from sqlalchemy import create_engine, select
 from sqlalchemy.orm import DeclarativeBase, MappedAsDataclass, Mapped, Session, mapped_column
 

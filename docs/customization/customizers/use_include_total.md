@@ -3,7 +3,7 @@
 For instance, `CursorPage` by default don't calculate the total number of items, but you can change this
 behavior by using `UseIncludeTotal` customizer.
 
-```py run requests="GET /nums-no-total?size=5; GET /nums-with-total?size=5"
+```py
 from typing import TypeVar, Any
 
 from fastapi import FastAPI
@@ -24,7 +24,9 @@ PageWithTotal = CustomizedPage[
     UseIncludeTotal(True),
 ]
 
+# req: GET /nums-no-total?size=5
 @app.get("/nums-no-total", response_model=PageNoTotal[int])
+# req: GET /nums-with-total?size=5
 @app.get("/nums-with-total", response_model=PageWithTotal[int])
 async def get_nums() -> Any:
     return paginate(range(1_000))

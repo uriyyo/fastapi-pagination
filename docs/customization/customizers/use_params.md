@@ -1,6 +1,6 @@
 `UseParams` allows you to change `Params` class for a `Page`.
 
-```py run requests="GET /nums?pageSize=5&pageNumber=2"
+```py
 from typing import TypeVar
 
 from fastapi import FastAPI, Query
@@ -22,6 +22,7 @@ CustomPage = CustomizedPage[
     UseParams(MyParams),
 ]
 
+# req: GET /nums?pageSize=5&pageNumber=2
 @app.get("/nums")
 async def get_nums() -> CustomPage[int]:
     return paginate(range(1_000))
