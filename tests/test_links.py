@@ -349,8 +349,14 @@ def test_limit_offset_last_link_is_followable(header_links, suffix, limit, offse
 @pytest.mark.parametrize("only_path", [None, True, False], ids=["default", "relative", "absolute"])
 @pytest.mark.parametrize(
     ("total", "offset", "prev_offset", "next_offset", "last_offset"),
-    [(200, 0, None, 50, 150), (200, 100, 50, 150, 150), (200, 150, 100, None, 150), (0, 0, None, None, 0)],
-    ids=["first", "middle", "last", "empty"],
+    [
+        (200, 0, None, 50, 150),
+        (200, 100, 50, 150, 150),
+        (200, 150, 100, None, 150),
+        (0, 0, None, None, 0),
+        (200, 20, 0, 70, 170),
+    ],
+    ids=["first", "middle", "last", "empty", "unaligned"],
 )
 def test_limit_offset_links_only_path(header_links, only_path, total, offset, prev_offset, next_offset, last_offset):
     customizer = UseLimitOffsetHeaderLinks if header_links else UseLimitOffsetLinks

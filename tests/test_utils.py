@@ -2,17 +2,22 @@ import pytest
 
 from fastapi_pagination import utils
 
-utils._EXTENSIONS = [
-    "unknown_extension",
-    "sqlalchemy",
-]
+utils._EXTENSIONS = {
+    "unknown_extension": "unknown_package",
+    "missing_parent": "unknown_package.submodule",
+    "pytest": "pytest",
+}
 
 
-def test_check_installed_extensions():
+def test_check_installed_extensions(recwarn):
     utils._CHECK_INSTALLED_EXTENSIONS = True
 
-    with pytest.warns(utils.FastAPIPaginationWarning):
+    with pytest.warns(utils.FastAPIPaginationWarning, match='"pytest" is installed'):
         utils.check_installed_extensions()
+
+    # the check runs only once per process
+    utils.check_installed_extensions()
+    assert not recwarn
 
 
 def test_check_installed_extensions_disabled(recwarn):
