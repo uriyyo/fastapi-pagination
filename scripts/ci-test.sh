@@ -12,7 +12,7 @@ if [[ "$PY_VERSION" == "3.14" ]]; then
 fi
 
 function _pip() {
-    uv pip "$@" || true > /dev/null
+    uv pip "$@"
 }
 
 function _pytest() {

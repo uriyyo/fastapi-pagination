@@ -17,6 +17,7 @@ __all__ = [
 ]
 
 import functools
+import importlib.util
 import inspect
 import warnings
 from collections.abc import Awaitable, Callable, Sequence
@@ -106,28 +107,33 @@ async def await_if_coro(coro: Awaitable[R] | R, /) -> R:
     return coro
 
 
-_EXTENSIONS = [
-    "django",
-    "cassandra",
-    "tortoise",
-    "ormar",
-    "piccolo",
-    "beanie",
-    "sqlmodel",
-    "sqlalchemy",
-    "asyncpg",
-    "mongoengine",
-    "pymongo",
-]
+# extension name -> third-party package it is built on
+_EXTENSIONS = {
+    "django": "django",
+    "cassandra": "cassandra",
+    "tortoise": "tortoise",
+    "ormar": "ormar",
+    "piccolo": "piccolo",
+    "beanie": "beanie",
+    "sqlmodel": "sqlmodel",
+    "sqlalchemy": "sqlalchemy",
+    "asyncpg": "asyncpg",
+    "mongoengine": "mongoengine",
+    "pymongo": "pymongo",
+    "peewee": "peewee",
+    "psycopg": "psycopg",
+    "firestore": "google.cloud.firestore",
+    "elasticsearch": "elasticsearch",
+}
 
 
 def _check_installed(module: str) -> bool:
+    # find_spec does not import the module itself, but it raises when a parent package is missing
+    # (ImportError) or when an already imported module has no spec (ValueError)
     try:
-        __import__(module)
-    except ImportError:
+        return importlib.util.find_spec(module) is not None
+    except (ImportError, ValueError):
         return False
-    else:
-        return True
 
 
 class FastAPIPaginationWarning(UserWarning):
@@ -154,11 +160,16 @@ def disable_installed_extensions_check() -> None:
 
 
 def check_installed_extensions() -> None:
+    global _CHECK_INSTALLED_EXTENSIONS  # noqa: PLW0603
+
     if not _CHECK_INSTALLED_EXTENSIONS:
         return
 
-    for ext in _EXTENSIONS:
-        if _check_installed(f"fastapi_pagination.ext.{ext}"):
+    # check only once per process, failed lookups are not cached by the import system
+    _CHECK_INSTALLED_EXTENSIONS = False
+
+    for ext, package in _EXTENSIONS.items():
+        if _check_installed(package):
             warnings.warn(
                 _WARNING_MSG.format(ext=ext),
                 FastAPIPaginationWarning,

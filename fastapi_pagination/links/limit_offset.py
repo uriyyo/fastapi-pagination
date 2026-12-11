@@ -45,13 +45,13 @@ def resolve_limit_offset_links(_page: BasePage, /, only_path: bool | None = None
     else:
         has_next = limit is not None and getattr(_page, "items", None) is not None and len(_page.items) >= limit
 
-    has_prev = limit is not None and offset - limit >= 0
+    has_prev = limit is not None and offset > 0
 
     return create_links(
         first={"offset": 0},
         last=last,
         next={"offset": offset + limit} if has_next else None,
-        prev={"offset": offset - limit} if has_prev else None,
+        prev={"offset": max(0, offset - limit)} if has_prev else None,
         only_path=only_path,
     )
 
