@@ -48,9 +48,8 @@ from typing import (
     runtime_checkable,
 )
 
-from fastapi import Query
 from fastapi.params import Param
-from pydantic import BaseModel, ConfigDict, RootModel, create_model
+from pydantic import BaseModel, ConfigDict, RootModel, TypeAdapter, ValidationError, create_model
 
 from .api import response
 from .bases import AbstractPage, AbstractParams, BaseAbstractPage, BaseRawParams
@@ -382,7 +381,20 @@ def _update_params_fields(cls: type[AbstractParams], fields: ClsNamespace) -> Cl
         if name in cls.__class_vars__:
             return v
         if not (isinstance(v, Param) or is_pydantic_field(v)):
-            return Query(v)
+            # plain value changes only the default, constraints of the original field must stay
+            field = copy(model_fields[name])
+            field.default = v
+            field.default_factory = None
+
+            try:
+                TypeAdapter(get_field_tp(field)).validate_python(v)
+            except ValidationError as exc:
+                raise ValueError(
+                    f"Default value {v!r} of field {name!r} does not satisfy the field constraints, "
+                    f"pass Query(...) to redefine them"
+                ) from exc
+
+            return field
 
         return v
 

@@ -2,6 +2,7 @@ from typing import ClassVar, Generic, TypeVar
 
 import pytest
 from fastapi import FastAPI, Query, status
+from pydantic import ValidationError
 
 from fastapi_pagination import Page, Params, add_pagination, paginate
 from fastapi_pagination.bases import AbstractPage, AbstractParams
@@ -118,6 +119,26 @@ def test_customization_use_params_fields():
 
     assert params.page == 10
     assert params.size == 20
+
+
+@pytest.mark.parametrize("size", [0, 101])
+def test_customization_use_params_fields_plain_value_keeps_constraints(size):
+    CustomPage = CustomizedPage[Page, UseParamsFields(size=20)]
+
+    with pytest.raises(ValidationError):
+        CustomPage.__params_type__(size=size)
+
+    # original params must stay untouched
+    assert Params().size == 50
+
+
+def test_customization_use_params_fields_plain_value_out_of_constraints():
+    with pytest.raises(ValueError, match=r"^Default value 500 of field 'size' does not satisfy the field constraints"):
+        _ = CustomizedPage[Page, UseParamsFields(size=500)]
+
+    CustomPage = CustomizedPage[Page, UseParamsFields(size=Query(500, ge=1, le=1_000))]
+
+    assert CustomPage.__params_type__().size == 500
 
 
 class TestUseParamsFields:
