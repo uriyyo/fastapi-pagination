@@ -16,6 +16,7 @@ from contextlib import suppress
 from functools import partial
 from typing import TYPE_CHECKING, Any, Generic, Literal, TypeAlias, TypeVar, TypeVarTuple, cast, overload
 
+from fastapi import HTTPException, status
 from sqlalchemy import func, select, text
 from sqlalchemy.engine import Connection
 from sqlalchemy.exc import InvalidRequestError
@@ -94,11 +95,12 @@ else:
 
 
 try:
+    from sqlakeyset import InvalidPage, paging
     from sqlakeyset import asyncio as apaging
-    from sqlakeyset import paging
 except ImportError:  # pragma: no cover
     paging = None
     apaging = None
+    InvalidPage = ValueError
 
 
 _INLINE_COUNT_LABEL = "__pagination_inline_count__"
@@ -498,13 +500,16 @@ def _cursor_flow(
 
     _select_page = apaging.select_page if is_async else paging.select_page
 
-    page = yield _select_page(
-        conn,  # type: ignore[ty:invalid-argument-type]
-        selectable=query,  # type: ignore[ty:invalid-argument-type]
-        unique=unique,
-        per_page=raw_params.size,
-        page=raw_params.cursor,  # type: ignore[ty:invalid-argument-type]
-    )
+    try:
+        page = yield _select_page(
+            conn,  # type: ignore[ty:invalid-argument-type]
+            selectable=query,  # type: ignore[ty:invalid-argument-type]
+            unique=unique,
+            per_page=raw_params.size,
+            page=raw_params.cursor,  # type: ignore[ty:invalid-argument-type]
+        )
+    except InvalidPage:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid cursor value") from None
     items = [*page]
 
     data = {

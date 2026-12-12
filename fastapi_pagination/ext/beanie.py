@@ -13,6 +13,7 @@ from beanie.odm.queries.aggregation import AggregationQuery
 from beanie.odm.queries.find import FindMany
 from beanie.odm.utils.projection import get_projection
 from bson.errors import InvalidId
+from fastapi import HTTPException, status
 from pymongo.asynchronous.client_session import AsyncClientSession
 
 from fastapi_pagination.api import apply_items_transformer, create_page
@@ -28,8 +29,8 @@ TDocument = TypeVar("TDocument", bound=Document)
 def parse_cursor(cursor: str) -> PydanticObjectId:
     try:
         return PydanticObjectId(cursor.split("_", 1)[-1])
-    except InvalidId as exc:
-        raise ValueError("Invalid cursor") from exc
+    except InvalidId:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid cursor value") from None
 
 
 # TODO: simplify this function using flows
