@@ -345,6 +345,31 @@ def test_limit_offset_last_link_is_followable(header_links, suffix, limit, offse
     assert last_response.json()["items"] == last_items
 
 
+@pytest.mark.parametrize("only_path", [True, False], ids=["relative", "absolute"])
+def test_encoded_pagination_path(only_path):
+    page = CustomizedPage[
+        BaseLimitOffsetPage[int],
+        UseLimitOffsetLinks(only_path=only_path),
+        UseLimitOffsetHeaderLinks(only_path=only_path),
+    ]
+    app = FastAPI()
+
+    @app.get("/items/{category}", response_model=page)
+    async def route(category: str):
+        assert category == "東京 #1"
+        return paginate([1, 2])
+
+    add_pagination(app)
+    with TestClient(app) as client:
+        path = "/items/%E6%9D%B1%E4%BA%AC%20%231?limit=1"
+        response = client.get(path)
+        prefix = "" if only_path else "http://testserver"
+        links = response.json()["links"]
+        assert links["self"] == f"{prefix}{path}"
+        assert links["next"] == response.links["next"]["url"] == f"{prefix}{path}&offset=1"
+        assert client.get(links["next"]).json()["items"] == [2]
+
+
 @pytest.mark.parametrize("header_links", [False, True], ids=["body", "header"])
 @pytest.mark.parametrize("only_path", [None, True, False], ids=["default", "relative", "absolute"])
 @pytest.mark.parametrize(

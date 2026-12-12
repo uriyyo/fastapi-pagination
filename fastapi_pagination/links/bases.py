@@ -10,6 +10,7 @@ from abc import ABC, abstractmethod
 from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any, Generic
+from urllib.parse import quote
 
 from pydantic import BaseModel, Field, computed_field
 from starlette.requests import URL
@@ -68,7 +69,8 @@ def create_links(
     only_path: bool | None = None,
 ) -> Links:
     req = request()
-    url = req.url
+    # ASGI exposes a decoded path. Quote it once for both URI references and Link headers.
+    url = req.url.replace(path=quote(req.scope["path"], safe="/:@!$&'()*+,;="))
 
     return Links(
         self=_resolve_path(url, only_path=only_path),
