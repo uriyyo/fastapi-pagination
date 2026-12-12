@@ -3,13 +3,13 @@ from contextlib import closing
 from typing import Any
 
 import pytest
-from fastapi import Depends
+from fastapi import Depends, HTTPException, status
 from sqlalchemy import bindparam, func, select, text
 from sqlalchemy.exc import InvalidRequestError, SADeprecationWarning, StatementError
 from sqlalchemy.orm import scoped_session, selectinload, sessionmaker
 
 from fastapi_pagination import Page, Params, set_page, set_params
-from fastapi_pagination.cursor import CursorPage, CursorParams
+from fastapi_pagination.cursor import CursorPage, CursorParams, encode_cursor
 from fastapi_pagination.customization import CustomizedPage, UseAdditionalFields, UseQuotedCursor
 from fastapi_pagination.ext.sqlalchemy import apaginate, create_count_query, paginate
 from tests.base import BasePaginationTestSuite, SuiteBuilder, async_sync_testsuite, sync_testsuite
@@ -275,6 +275,17 @@ def test_compound_select_cursor_order_by_column_attribute(sa_session, sa_user, e
                 break
 
     assert ids == sorted(entity.id + offset for offset in (0, 100000) for entity in entities)
+
+
+@pytest.mark.parametrize("cursor", ["garbage", ">i:1~i:2"], ids=["malformed", "wrong-columns-count"])
+def test_cursor_invalid_bookmark(sa_session, sa_user, cursor):
+    params = CursorParams(size=3, cursor=encode_cursor(cursor))
+
+    with closing(sa_session()) as session, set_page(CursorPage[Any]), pytest.raises(HTTPException) as exc_info:
+        paginate(session, select(sa_user).order_by(sa_user.id), params=params)
+
+    assert exc_info.value.status_code == status.HTTP_400_BAD_REQUEST
+    assert exc_info.value.detail == "Invalid cursor value"
 
 
 @async_sync_testsuite

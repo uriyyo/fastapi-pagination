@@ -2,6 +2,7 @@ from typing import Any
 
 import pytest
 from beanie import Document, init_beanie
+from fastapi import HTTPException, status
 from pydantic import BaseModel, Field
 from pymongo import AsyncMongoClient
 from pytest_asyncio import fixture as async_fixture
@@ -9,7 +10,7 @@ from pytest_asyncio import fixture as async_fixture
 from fastapi_pagination import Page, set_page, set_params
 from fastapi_pagination.cursor import CursorParams
 from fastapi_pagination.customization import CustomizedPage, UseIncludeTotal
-from fastapi_pagination.ext.beanie import apaginate
+from fastapi_pagination.ext.beanie import apaginate, parse_cursor
 from tests.base import BasePaginationTestSuite
 
 from .utils import mongodb_test
@@ -304,3 +305,12 @@ class TestBeanieAggregateIncludeTotal:
         assert page.total is None
         assert all(item["flag"] for item in page.items)
         assert len(page.items) == 10
+
+
+@pytest.mark.parametrize("cursor", ["not-an-object-id", "prev_not-an-object-id"])
+def test_parse_cursor_invalid(cursor):
+    with pytest.raises(HTTPException) as exc_info:
+        parse_cursor(cursor)
+
+    assert exc_info.value.status_code == status.HTTP_400_BAD_REQUEST
+    assert exc_info.value.detail == "Invalid cursor value"
