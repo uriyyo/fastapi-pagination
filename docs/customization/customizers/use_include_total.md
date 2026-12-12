@@ -1,7 +1,8 @@
 `UseIncludeTotal` allows you to control whether the total number should be calculated or not.
 
-For instance, `CursorPage` by default don't calculate the total number of items, but you can change this
-behavior by using `UseIncludeTotal` customizer.
+By default, all pages (including `CursorPage`) calculate the total number of items, for most of the integrations
+it means that an additional `COUNT` query will be executed. You can change this behavior by using
+`UseIncludeTotal` customizer.
 
 ```py
 from typing import TypeVar, Any
