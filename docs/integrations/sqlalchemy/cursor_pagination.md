@@ -40,3 +40,20 @@ for i in range(1, 6):
     print(page.model_dump_json(indent=4))
     print()
 ```
+
+By default, `CursorPage` includes the `total` field, so an additional `COUNT` query is executed for every page.
+If you don't need it, you can disable it using the `UseIncludeTotal` customizer:
+
+```py
+from typing import TypeVar
+
+from fastapi_pagination.cursor import CursorPage
+from fastapi_pagination.customization import CustomizedPage, UseIncludeTotal
+
+T = TypeVar("T")
+
+CursorPageNoTotal = CustomizedPage[
+    CursorPage[T],
+    UseIncludeTotal(False),
+]
+```
