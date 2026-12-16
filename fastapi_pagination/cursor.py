@@ -53,7 +53,7 @@ def decode_cursor(cursor: str | None, *, to_str: bool = True, quoted: bool = Tru
     if cursor:
         try:
             cursor = unquote(cursor) if quoted else cursor
-            res = b64decode(cursor.encode())
+            res = b64decode(cursor.encode(), validate=True)
             return res.decode() if to_str else res
         except (binascii.Error, UnicodeDecodeError):
             raise HTTPException(
