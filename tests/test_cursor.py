@@ -24,7 +24,7 @@ def test_cursor_page_invalid_params_type():
 
 @pytest.mark.parametrize(
     "cursor",
-    ["invalid", "null"],
+    ["invalid", "null", "!!!!", "Y!Q==", "YQ==extra"],
 )
 def test_invalid_cursor(cursor):
     app = FastAPI()
@@ -66,6 +66,12 @@ def test_cursor_params_size_min(size, status_code):
     add_pagination(app)
 
     assert client.get("/route", params={"size": size}).status_code == status_code
+
+
+def test_quoted_cursor_round_trip():
+    params = CursorParams()
+    cursor = params.encode_cursor("page:42")
+    assert params.decode_cursor(cursor) == "page:42"
 
 
 def test_cursor_does_not_mutate_additional_data():
