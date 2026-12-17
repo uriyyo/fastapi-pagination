@@ -16,7 +16,8 @@ T = TypeVar("T", bound=Model)
 
 def _prepare_query(query: type[T] | QuerySet) -> QuerySet:
     if isinstance(query, ModelBase):
-        query = query.objects.all()  # type: ignore[ty:missing-attribute]
+        manager = getattr(query, "objects", query._default_manager)
+        query = manager.all()
 
     return cast(QuerySet, query)
 
