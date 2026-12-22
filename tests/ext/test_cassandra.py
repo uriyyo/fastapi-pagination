@@ -1,9 +1,12 @@
+from base64 import b64encode
 from unittest.mock import MagicMock
 
 import pytest
 from cassandra.cluster import Cluster
 from cassandra.cqlengine import columns, connection, models
+from fastapi import HTTPException
 
+from fastapi_pagination.api import set_page
 from fastapi_pagination.cursor import CursorPage as BaseCursorPage
 from fastapi_pagination.customization import CustomizedPage, UseIncludeTotal, UseParamsFields
 from fastapi_pagination.ext import cassandra as cassandra_ext
@@ -67,5 +70,55 @@ def test_paginate_does_not_mutate_additional_data(monkeypatch):
         MagicMock(), params=CursorPage.__params_type__(size=10), additional_data=lambda items: additional_data
     )
 
-    assert captured["next_"] == b"next"
+    assert captured["next_"] == b"cassandra:v1:" + b64encode(b"next")
     assert additional_data == {"x": 1}
+
+
+@pytest.fixture
+def fetch_page(monkeypatch):
+    pages = {None: (1, b"\xff:two"), b"\xff:two": (2, b"three"), b"three": (3, None)}
+
+    def execute(stmt, *, parameters, paging_state):
+        item, next_state = pages[paging_state]
+        return MagicMock(current_rows=[item], paging_state=next_state)
+
+    monkeypatch.setattr(connection, "get_connection", lambda: MagicMock(session=MagicMock(execute=execute)))
+
+    def fetch(cursor=None):
+        with set_page(CursorPage):
+            return paginate(MagicMock(), params=CursorPage.__params_type__(size=1, cursor=cursor))
+
+    return fetch
+
+
+def test_paginate_backwards(fetch_page):
+    first = fetch_page()
+    assert first.previous_page is None
+
+    second = fetch_page(first.next_page)
+    assert second.items == [2]
+    assert second.previous_page is not None
+    assert fetch_page(second.previous_page) == first
+
+    third = fetch_page(second.next_page)
+    assert third.items == [3]
+    assert third.next_page is None
+    assert fetch_page(third.previous_page) == second
+
+
+def test_paginate_legacy_cursor(fetch_page):
+    params = CursorPage.__params_type__()
+    second = fetch_page(params.encode_cursor(b"\xff:two"))
+    assert second.items == [2]
+    assert second.previous_page is None
+    assert params.decode_cursor(second.next_page) == b"three"
+    assert fetch_page(second.next_page).items == [3]
+
+
+def test_paginate_invalid_history(fetch_page):
+    params = CursorPage.__params_type__()
+    invalid = params.encode_cursor(params.decode_cursor(fetch_page().next_page) + b"!")
+
+    with pytest.raises(HTTPException) as exc:
+        fetch_page(invalid)
+    assert exc.value.status_code == 400
