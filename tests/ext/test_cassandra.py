@@ -122,3 +122,16 @@ def test_paginate_invalid_history(fetch_page):
     with pytest.raises(HTTPException) as exc:
         fetch_page(invalid)
     assert exc.value.status_code == 400
+
+
+def test_paginate_str_cursor(fetch_page):
+    first = fetch_page()
+    StrCursorPage = CustomizedPage[BaseCursorPage, UseIncludeTotal(False)]
+    params = StrCursorPage.__params_type__(size=1, cursor=first.next_page)
+    assert isinstance(params.to_raw_params().cursor, str)
+
+    with set_page(StrCursorPage):
+        second = paginate(MagicMock(), params=params)
+
+    assert second.items == [2]
+    assert fetch_page(second.previous_page) == first
