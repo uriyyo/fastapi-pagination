@@ -53,6 +53,7 @@ def resolve_limit_offset_links(_page: BasePage, /, only_path: bool | None = None
         next={"offset": offset + limit} if has_next else None,
         prev={"offset": max(0, offset - limit)} if has_prev else None,
         only_path=only_path,
+        params_cls=_page.__params_type__,
     )
 
 
