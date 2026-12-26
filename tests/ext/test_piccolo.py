@@ -7,6 +7,7 @@ import pytest
 from piccolo.columns import Integer, Text
 from piccolo.conf.apps import AppConfig, AppRegistry
 from piccolo.engine import SQLiteEngine, engine_finder
+from piccolo.query.methods.select import Count
 from piccolo.table import Table
 from pytest_asyncio import fixture as async_fixture
 
@@ -91,3 +92,25 @@ async def test_filtered_query(engine):
 
     assert page.total == 6
     assert page.items == (await query)[:4]
+
+
+@pytest.mark.parametrize(
+    "query",
+    [
+        lambda: User.select(User.name).distinct(),
+        lambda: User.select(User.name, Count()).group_by(User.name),
+        lambda: User.select(User.name, Count()).where(User.name == "").group_by(User.name),
+        lambda: User.select().where(User.name == "name-1"),
+        lambda: User.select().order_by(User.name),
+    ],
+    ids=["distinct", "group-by", "no-groups", "where", "plain"],
+)
+@pytest.mark.asyncio(loop_scope="session")
+async def test_total_matches_number_of_rows(engine, query):
+    await User.delete(force=True)
+    await User.insert(*(User(name=f"name-{i % 5}") for i in range(30)))
+
+    with set_page(Page[Any]):
+        page = await apaginate(query(), Params(size=2))
+
+    assert page.total == len(await query())
