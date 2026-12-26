@@ -235,9 +235,14 @@ def _paginate_from_statement(
     return query
 
 
+def _replace_text(query: TextClause, new_text: str) -> TextClause:
+    # keep parameters that were set using text(...).bindparams(...)
+    return text(new_text).bindparams(*query._bindparams.values())
+
+
 def create_paginate_query(query: Selectable, params: AnyParams) -> Selectable:
     if isinstance(query, TextClause):
-        return text(_create_paginate_query_from_text(query.text, params))
+        return _replace_text(query, _create_paginate_query_from_text(query.text, params))
     if isinstance(query, FromStatement):
         return _paginate_from_statement(query, params)
 
@@ -246,7 +251,7 @@ def create_paginate_query(query: Selectable, params: AnyParams) -> Selectable:
 
 def create_count_query(query: Selectable, *, use_subquery: bool = True) -> Selectable:
     if isinstance(query, TextClause):
-        return text(_create_count_query_from_text(query.text))
+        return _replace_text(query, _create_count_query_from_text(query.text))
     if isinstance(query, FromStatement):
         return create_count_query(cast("Selectable", query.element))
 
