@@ -528,6 +528,6 @@ class UseFlattenPage(PostPageTransformer):
                 page = page_cls.create(items, params, **kwargs)
                 items = getattr(page, self.field)
 
-                return cls(items)
+                return cls.model_validate(items, from_attributes=True)
 
         return cast(PageCls, _FlattenPage)

@@ -11,14 +11,22 @@ from beanie.odm.enums import SortDirection
 from beanie.odm.interfaces.aggregate import DocumentProjectionType
 from beanie.odm.queries.aggregation import AggregationQuery
 from beanie.odm.queries.find import FindMany
+from beanie.odm.utils.parsing import parse_obj
 from beanie.odm.utils.projection import get_projection
 from bson.errors import InvalidId
+from bson.json_util import JSONOptions
 from fastapi import HTTPException, status
 from pymongo.asynchronous.client_session import AsyncClientSession
 
 from fastapi_pagination.api import apply_items_transformer, create_page
-from fastapi_pagination.bases import AbstractParams, is_cursor, is_limit_offset
+from fastapi_pagination.bases import AbstractParams, CursorRawParams, is_cursor, is_limit_offset
 from fastapi_pagination.ext.mongo import AggrPipelineTransformer, _extract_total, _facet_stage
+from fastapi_pagination.ext.pymongo import (
+    _build_page,
+    _projection_returns_fully,
+    _resolve_position,
+    _resolve_sort,
+)
 from fastapi_pagination.ext.utils import get_mongo_pipeline_filter_end
 from fastapi_pagination.types import AdditionalData, AsyncItemsTransformer
 from fastapi_pagination.utils import async_resolve_additional_data, verify_params
@@ -31,6 +39,51 @@ def parse_cursor(cursor: str) -> PydanticObjectId:
         return PydanticObjectId(cursor.split("_", 1)[-1])
     except InvalidId:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid cursor value") from None
+
+
+async def _fetch_raw(query: FindMany[Any]) -> list[dict[str, Any]]:
+    """Same as ``FindMany.to_list``, but without parsing: a model may not expose the values the cursor needs."""
+    documents = query._get_cache()
+    if documents is None:
+        documents = await (await query.get_cursor()).to_list(length=None)  # type: ignore[ty:missing-union-attribute]
+        query._set_cache(documents)
+
+    return documents
+
+
+async def _fetch_cursor_page(
+    query: FindMany[Any],
+    sort: str | list[tuple[str, SortDirection]] | None,
+    raw_params: CursorRawParams,
+) -> tuple[list[Any], dict[str, Any]]:
+    # the lists are shared with the query passed by the user, so they are replaced and never changed in place
+    query.sort_expressions = [*query.sort_expressions]
+    keys = _resolve_sort([(str(field), int(direction)) for field, direction in query.sort(sort).sort_expressions])
+
+    projection = get_projection(query.projection_model)
+    dropped = [field for field, _ in keys if not _projection_returns_fully(projection, field)]
+    if dropped:
+        raise ValueError(f"projection must return {' and '.join(dropped)} in full to build the cursor")
+
+    codec_options = query.document_model.get_pymongo_collection().codec_options
+    json_options = JSONOptions(uuid_representation=codec_options.uuid_representation)
+
+    seek, page_sort, backwards = _resolve_position(raw_params.cursor, keys, json_options)
+    query.sort_expressions = [(field, SortDirection(direction)) for field, direction in page_sort]
+    if seek is not None:
+        query.find_expressions = [*query.find_expressions, seek]
+
+    documents, cursor_data = _build_page(
+        await _fetch_raw(query.limit(raw_params.size + 1)),
+        keys,
+        raw_params.size,
+        backwards=backwards,
+        had_cursor=bool(raw_params.cursor),
+        json_options=json_options,
+    )
+    model = query.get_projection_model()
+
+    return [parse_obj(model, document, lazy_parse=query.lazy_parse) for document in documents], cursor_data
 
 
 # TODO: simplify this function using flows
@@ -167,48 +220,16 @@ async def apaginate(  # noqa: C901, PLR0912, PLR0915
                 lazy_parse=lazy_parse,
                 **pymongo_kwargs,
             ).to_list()
-        else:
+        elif is_cursor(raw_params):
             find_query: FindMany[Any] = query.find_many(
                 projection_model=projection_model,
-                sort=sort,
                 session=session,
                 ignore_cache=ignore_cache,
                 fetch_links=fetch_links,
                 lazy_parse=lazy_parse,
                 **pymongo_kwargs,
             )
-            if cursor:
-                if cursor.startswith("prev_"):
-                    find_query = find_query.find(
-                        {
-                            "_id": {
-                                "$lt": parse_cursor(cursor),
-                            },
-                        },
-                    ).sort("-_id")
-                else:
-                    find_query = find_query.find(
-                        {
-                            "_id": {
-                                "$gt": parse_cursor(cursor),
-                            },
-                        },
-                    )
-
-            items = await find_query.limit(raw_params.size + 1).to_list()  # type: ignore[ty:missing-attribute]
-            has_more = len(items) > raw_params.size  # type: ignore[ty:missing-attribute]
-            items = items[: raw_params.size]  # type: ignore[ty:missing-attribute]
-            is_prev = bool(cursor and cursor.startswith("prev_"))
-            if is_prev:
-                items = list(reversed(items))
-
-            has_next = bool(items) and (is_prev or has_more)
-            has_previous = bool(items) and ((bool(cursor) and not is_prev) or (is_prev and has_more))
-
-            cursor_data = {
-                "next_": str(items[-1].id) if has_next else None,
-                "previous": f"prev_{items[0].id}" if has_previous else None,
-            }
+            items, cursor_data = await _fetch_cursor_page(find_query, sort, raw_params)
 
     resolved_additional_data = await async_resolve_additional_data(items, additional_data)
     resolved_additional_data = {**resolved_additional_data, **cursor_data}
