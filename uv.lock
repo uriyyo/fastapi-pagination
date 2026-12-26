@@ -861,7 +861,7 @@ wheels = [
 
 [[package]]
 name = "fastapi-pagination"
-version = "0.17.0"
+version = "0.17.1"
 source = { editable = "." }
 dependencies = [
     { name = "fastapi" },
