@@ -17,8 +17,9 @@ from starlette.requests import URL
 from typing_extensions import TypeVar
 
 from fastapi_pagination.api import request, response
-from fastapi_pagination.bases import AbstractPage
+from fastapi_pagination.bases import AbstractPage, AbstractParams
 from fastapi_pagination.customization import ClsNamespace, PageCls, PageCustomizer
+from fastapi_pagination.pydantic import get_model_fields
 
 _link_field = Field(default=None, examples=["/api/v1/users?limit=1&offset1"])
 
@@ -60,6 +61,22 @@ def _update_path(
     return _resolve_path(url.include_query_params(**to_update), only_path=only_path)
 
 
+def _get_query_name(name: str, params_cls: type[AbstractParams] | None) -> str:
+    if params_cls is None or not issubclass(params_cls, BaseModel):
+        return name
+
+    field = get_model_fields(params_cls).get(name)
+    if field is None:
+        return name
+
+    # same lookup order as fastapi uses to read the value from the request
+    for alias in (field.validation_alias, field.alias):
+        if isinstance(alias, str):
+            return alias
+
+    return name
+
+
 def create_links(
     first: Mapping[str, Any],
     last: Mapping[str, Any] | None = None,
@@ -67,17 +84,24 @@ def create_links(
     prev: Mapping[str, Any] | None = None,
     *,
     only_path: bool | None = None,
+    params_cls: type[AbstractParams] | None = None,
 ) -> Links:
+    def _resolve_link(to_update: Mapping[str, Any] | None) -> str | None:
+        if to_update is not None:
+            to_update = {_get_query_name(name, params_cls): value for name, value in to_update.items()}
+
+        return _update_path(url, to_update, only_path=only_path)
+
     req = request()
     # ASGI exposes a decoded path. Quote it once for both URI references and Link headers.
     url = req.url.replace(path=quote(req.scope["path"], safe="/:@!$&'()*+,;="))
 
     return Links(
         self=_resolve_path(url, only_path=only_path),
-        first=_update_path(url, first, only_path=only_path),
-        last=_update_path(url, last, only_path=only_path),
-        next=_update_path(url, next, only_path=only_path),
-        prev=_update_path(url, prev, only_path=only_path),
+        first=_resolve_link(first),
+        last=_resolve_link(last),
+        next=_resolve_link(next),
+        prev=_resolve_link(prev),
     )
 
 
