@@ -1,7 +1,7 @@
 import os
 from itertools import count
 from pathlib import Path
-from typing import cast
+from typing import Any, cast
 
 import pytest
 from piccolo.columns import Integer, Text
@@ -10,6 +10,7 @@ from piccolo.engine import SQLiteEngine, engine_finder
 from piccolo.table import Table
 from pytest_asyncio import fixture as async_fixture
 
+from fastapi_pagination import Page, Params, set_page
 from fastapi_pagination.ext.piccolo import apaginate
 from tests.base import BasePaginationTestSuite
 from tests.utils import faker
@@ -77,3 +78,16 @@ class TestPiccolo(BasePaginationTestSuite):
             return await apaginate(query)
 
         return builder.build()
+
+
+@pytest.mark.asyncio(loop_scope="session")
+async def test_filtered_query(engine):
+    await User.delete(force=True)
+    await User.insert(*(User(name=f"name-{i % 5}") for i in range(30)))
+    query = User.select().where(User.name == "name-1").order_by(User.id)
+
+    with set_page(Page[Any]):
+        page = await apaginate(query, Params(size=4))
+
+    assert page.total == 6
+    assert page.items == (await query)[:4]
