@@ -1,8 +1,9 @@
+from dataclasses import dataclass
 from typing import ClassVar, Generic, TypeVar
 
 import pytest
 from fastapi import FastAPI, Query, status
-from pydantic import ValidationError
+from pydantic import BaseModel, ValidationError
 
 from fastapi_pagination import Page, Params, add_pagination, paginate
 from fastapi_pagination.bases import AbstractPage, AbstractParams
@@ -513,3 +514,23 @@ def test_use_flatten_page():
     )
 
     assert dump_obj(page) == [1, 2, 3]
+
+
+def test_use_flatten_page_items_from_attributes():
+    @dataclass
+    class User:
+        name: str
+
+    # no `from_attributes=True` in the config, regular pages do not require it
+    class UserOut(BaseModel):
+        name: str
+
+    CustomPage = CustomizedPage[
+        Page,
+        UseFlattenPage(),
+    ]
+
+    args = {"items": [User(name="John")], "params": Params(), "total": 1}
+
+    assert Page[UserOut].create(**args).items == [UserOut(name="John")]
+    assert dump_obj(CustomPage[UserOut].create(**args)) == [{"name": "John"}]
