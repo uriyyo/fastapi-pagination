@@ -609,6 +609,34 @@ class TestSQLAlchemyBindParams:
 
         assert page.total == expected_total
 
+    @pytest.mark.parametrize("from_statement", [False, True], ids=["text", "from_statement"])
+    @pytest.mark.parametrize(
+        ("condition", "param"),
+        [
+            ("id <= :value", bindparam("value", 3)),
+            ("id IN :value", bindparam("value", [1, 2, 3], expanding=True)),
+        ],
+        ids=["scalar", "expanding"],
+    )
+    def test_text_with_bound_params(self, sa_session, sa_user, condition, param, from_statement):
+        query = text(f"SELECT id, name FROM users WHERE {condition} ORDER BY id").bindparams(param)  # noqa: S608
+        if from_statement:
+            query = select(sa_user).from_statement(query)
+
+        with closing(sa_session()) as session, set_page(Page[Any]):
+            page = paginate(session, query, params=Params(page=2, size=2))
+
+        assert page.total == 3
+        assert [item.id for item in page.items] == [3]
+
+    def test_text_bound_params_can_be_overridden(self, sa_session):
+        query = text("SELECT id, name FROM users WHERE id <= :value ORDER BY id").bindparams(value=3)
+
+        with closing(sa_session()) as session, set_page(Page[Any]):
+            page = paginate(session, query, params=Params(page=1, size=10), bind_params={"value": 1})
+
+        assert page.total == 1
+
     def test_missing_bind_params_raises(self, sa_session, bound_query):
         with closing(sa_session()) as session, set_page(Page[Any]), pytest.raises(StatementError):
             paginate(session, bound_query, params=Params(page=1, size=10))
