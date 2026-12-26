@@ -1,12 +1,12 @@
 __all__ = ["apaginate"]
 
 from contextlib import suppress
-from copy import deepcopy
+from copy import copy
 from functools import partial
 from typing import Any, TypeVar, cast
 
 from piccolo.query import Select
-from piccolo.query.methods.select import Count
+from piccolo.query.mixins import OrderByDelegate
 from piccolo.table import Table
 
 from fastapi_pagination.bases import AbstractParams
@@ -27,7 +27,8 @@ def _copy_query(query: Select[TTable_co]) -> Select[TTable_co]:
 
     for s in select_cls.__slots__:
         with suppress(AttributeError):
-            setattr(q, s, deepcopy(getattr(query, s)))
+            # deep copy breaks where clauses, piccolo compares their empty values by identity
+            setattr(q, s, copy(getattr(query, s)))
 
     return q
 
@@ -36,16 +37,15 @@ def _copy_query(query: Select[TTable_co]) -> Select[TTable_co]:
 def _total_flow(query: Select[TTable_co]) -> TotalFlow:
     # need another copy for count query
     count_query = _copy_query(query)
-    count_query.columns_delegate.selected_columns = []
-    # reset order by to avoid errors in count query
-    count_query.order_by_delegate._order_by.order_by_items = []
+    # order does not change the total, but DISTINCT ON requires it
+    if not count_query.distinct_delegate._distinct.on:
+        count_query.order_by_delegate = OrderByDelegate()
 
-    row = yield count_query.columns(Count()).first()
+    # DISTINCT, GROUP BY and LIMIT must be applied before counting
+    (querystring,) = count_query.default_querystrings
+    rows = yield query.table.raw("SELECT COUNT(*) AS total FROM ({}) AS count_query", querystring)
 
-    if row:
-        return cast(int, row["count"])
-
-    return None
+    return cast(int, rows[0]["total"])
 
 
 async def apaginate(
