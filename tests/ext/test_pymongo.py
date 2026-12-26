@@ -13,7 +13,13 @@ from pytest_asyncio import fixture as async_fixture
 from fastapi_pagination import Page, Params, set_page, set_params
 from fastapi_pagination.cursor import CursorParams
 from fastapi_pagination.customization import CustomizedPage, UseIncludeTotal
-from fastapi_pagination.ext.pymongo import apaginate, apaginate_aggregate, paginate, paginate_aggregate
+from fastapi_pagination.ext.pymongo import (
+    _resolve_sort,
+    apaginate,
+    apaginate_aggregate,
+    paginate,
+    paginate_aggregate,
+)
 from tests.base import BasePaginationTestSuite, async_sync_testsuite
 from tests.utils import maybe_async
 
@@ -122,6 +128,12 @@ class TestPymongo(_BasePymongoSuite, BasePaginationTestSuite):
         await _replace(cursor_collection, [{"id": i} for i in range(10)])
         docs = await _paginate_all(paginate_func, cursor_collection, size=3, sort=[("id", -1)])
         assert [d["id"] for d in docs] == list(range(9, -1, -1))
+
+    @pytest.mark.asyncio(loop_scope="session")
+    async def test_cursor_repeated_sort_field(self, cursor_collection, paginate_func):
+        await _replace(cursor_collection, [{"n": n} for n in (4, 9, 5, 7)])
+        docs = await _paginate_all(paginate_func, cursor_collection, size=3, sort=[("n", 1), ("n", -1)])
+        assert [d["n"] for d in docs] == [9, 7, 5, 4]
 
     @pytest.mark.asyncio(loop_scope="session")
     async def test_cursor_breaks_ties_on_id(self, cursor_collection, paginate_func):
@@ -574,3 +586,15 @@ class TestPymongoAggregateOptions(_BasePymongoSuite):
 
         assert page.total is None
         assert [item["id"] for item in page.items] == list(range(1, 11))
+
+
+@pytest.mark.parametrize(
+    ("sort", "expected"),
+    [
+        ([("a", 1), ("a", -1)], [("a", -1), ("_id", -1)]),
+        ([("a", 1), ("b", 1), ("a", -1)], [("a", -1), ("b", 1), ("_id", 1)]),
+        ([("_id", 1), ("_id", -1)], [("_id", -1)]),
+    ],
+)
+def test_resolve_sort_repeated_field(sort, expected):
+    assert _resolve_sort(sort) == expected

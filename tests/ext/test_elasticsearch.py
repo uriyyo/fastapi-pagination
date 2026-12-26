@@ -1,6 +1,7 @@
 from unittest.mock import MagicMock
 
-from elasticsearch.dsl import Search
+import pytest
+from elasticsearch.dsl import Document, Keyword, Search, Text
 from elasticsearch.dsl.response import Response
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
@@ -50,3 +51,30 @@ def test_cursor_first_page_returns_plain_items():
 
     assert page.items == [{"a": 1}]
     assert page.next_page is not None
+
+
+class _Doc(Document):
+    note = Text()
+    tags = Keyword(multi=True)
+
+    class Index:
+        name = "items"
+
+
+@pytest.mark.parametrize("query", [Search(index="items"), _Doc.search()], ids=["search", "document"])
+def test_cursor_pages_return_same_items(query):
+    source = {"id": 1, "note": None, "tags": []}
+    body = {
+        "_scroll_id": "scroll-1",
+        "hits": {"total": {"value": 2, "relation": "eq"}, "hits": [{"_index": "items", "_id": "1", "_source": source}]},
+    }
+    conn = MagicMock()
+    conn.search.return_value.body = body
+    conn.scroll.return_value = body
+
+    with set_page(CursorPage):
+        first = paginate(conn, query, CursorParams(size=1))
+        second = paginate(conn, query, CursorParams(size=1, cursor=first.next_page))
+
+    assert first.items == [source]
+    assert second.items == [source]

@@ -70,7 +70,7 @@ def test_paginate_does_not_mutate_additional_data(monkeypatch):
         MagicMock(), params=CursorPage.__params_type__(size=10), additional_data=lambda items: additional_data
     )
 
-    assert captured["next_"] == b"cassandra:v1:" + b64encode(b"next")
+    assert captured["next_"] == b"cassandra:v1::" + b64encode(b"next")
     assert additional_data == {"x": 1}
 
 
@@ -106,21 +106,10 @@ def test_paginate_backwards(fetch_page):
     assert fetch_page(third.previous_page) == second
 
 
-def test_paginate_legacy_cursor(fetch_page):
-    params = CursorPage.__params_type__()
-    second = fetch_page(params.encode_cursor(b"\xff:two"))
-    assert second.items == [2]
-    assert second.previous_page is None
-    assert params.decode_cursor(second.next_page) == b"three"
-    assert fetch_page(second.next_page).items == [3]
-
-
-def test_paginate_invalid_history(fetch_page):
-    params = CursorPage.__params_type__()
-    invalid = params.encode_cursor(params.decode_cursor(fetch_page().next_page) + b"!")
-
+@pytest.mark.parametrize("cursor", [b"three", b"cassandra:v1::dGhyZWU=!"], ids=["no-prefix", "bad-base64"])
+def test_paginate_invalid_cursor(fetch_page, cursor):
     with pytest.raises(HTTPException) as exc:
-        fetch_page(invalid)
+        fetch_page(CursorPage.__params_type__().encode_cursor(cursor))
     assert exc.value.status_code == 400
 
 
@@ -135,3 +124,32 @@ def test_paginate_str_cursor(fetch_page):
 
     assert second.items == [2]
     assert fetch_page(second.previous_page) == first
+
+
+def test_paginate_limits_history(monkeypatch):
+    total = 50
+
+    def execute(stmt, *, parameters, paging_state):
+        number = int(paging_state or 0)
+        return MagicMock(current_rows=[number], paging_state=str(number + 1).encode() if number + 1 < total else None)
+
+    monkeypatch.setattr(connection, "get_connection", lambda: MagicMock(session=MagicMock(execute=execute)))
+
+    def fetch(cursor=None):
+        with set_page(CursorPage):
+            return paginate(MagicMock(), params=CursorPage.__params_type__(size=1, cursor=cursor))
+
+    page = fetch()
+    visited = [*page.items]
+    while page.next_page:
+        page = fetch(page.next_page)
+        visited += page.items
+    assert visited == [*range(total)]
+
+    back = [*page.items]
+    while page.previous_page:
+        page = fetch(page.previous_page)
+        back += page.items
+    assert back == [*range(total - 1, total - 1 - cassandra_ext._MAX_STATES, -1)]
+
+    assert fetch(page.next_page).items == [back[-1] + 1]
