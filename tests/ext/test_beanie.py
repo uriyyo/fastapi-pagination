@@ -6,9 +6,10 @@ from beanie import Document, PydanticObjectId, SortDirection, init_beanie
 from fastapi import HTTPException, status
 from pydantic import BaseModel, Field
 from pymongo import AsyncMongoClient
+from pymongo.errors import InvalidOperation
 from pytest_asyncio import fixture as async_fixture
 
-from fastapi_pagination import Page, set_page, set_params
+from fastapi_pagination import Page, Params, set_page, set_params
 from fastapi_pagination.cursor import CursorParams
 from fastapi_pagination.customization import CustomizedPage, UseIncludeTotal
 from fastapi_pagination.ext.beanie import apaginate, parse_cursor
@@ -283,6 +284,14 @@ class TestBeanieAggregateCursor:
 @pytest.mark.usefixtures("db_client")
 @mongodb_test
 class TestBeanieAggregateIncludeTotal:
+    @pytest.mark.asyncio(loop_scope="session")
+    async def test_uses_passed_session(self, be_user):
+        async with be_user.get_pymongo_collection().database.client.start_session() as session:
+            pass
+
+        with pytest.raises(InvalidOperation, match="ended session"):
+            await apaginate(be_user.aggregate([]), Params(), session=session)
+
     @pytest.mark.asyncio(loop_scope="session")
     async def test_include_total_false(self, be_user, entities):
         NoTotalPage = CustomizedPage[Page[Any], UseIncludeTotal(False)]

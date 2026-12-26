@@ -159,7 +159,7 @@ async def apaginate(  # noqa: C901, PLR0912, PLR0915
 
         mongo_cursor = aggregation_query.document_model.get_pymongo_collection().aggregate(
             pipeline,
-            session=aggregation_query.session,
+            session=aggregation_query.session if session is None else session,
             **aggregation_query.pymongo_kwargs,
         )
 
