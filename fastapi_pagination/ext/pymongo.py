@@ -214,6 +214,26 @@ def _seek_query(
     return branches[0] if len(branches) == 1 else {"$or": branches}
 
 
+def _resolve_position(
+    cursor: Cursor | None,
+    keys: Sequence[tuple[str, int]],
+    json_options: JSONOptions,
+) -> tuple[dict[str, Any] | None, list[tuple[str, int]], bool]:
+    """Return the seek condition, the sort to fetch the page with and whether the page is read backwards."""
+    if not cursor:
+        return None, list(keys), False
+
+    values, backwards, cursor_sort = _decode_position(cursor, json_options)
+    if len(values) != len(keys) or cursor_sort != _sort_fingerprint(keys):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Cursor does not match the current sort",
+        )
+    directions = [-direction if backwards else direction for _, direction in keys]
+    sort = [(field, direction) for (field, _), direction in zip(keys, directions, strict=True)]
+    return _seek_query(keys, directions, values), sort, backwards
+
+
 def _build_page(
     documents: Sequence[Mapping[str, Any]],
     keys: Sequence[tuple[str, int]],
@@ -278,24 +298,14 @@ def _cursor_flow(
             )
 
     query: dict[Any, Any] = dict(query_filter)
-    backwards = False
-    if raw_params.cursor:
-        values, backwards, cursor_sort = _decode_position(raw_params.cursor, json_options)
-        if len(values) != len(keys) or cursor_sort != _sort_fingerprint(keys):
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                detail="Cursor does not match the current sort",
-            )
-        directions = [-direction if backwards else direction for _, direction in keys]
-        seek = _seek_query(keys, directions, values)
+    seek, page_sort, backwards = _resolve_position(raw_params.cursor, keys, json_options)
+    if seek is not None:
         query = {"$and": [query, seek]} if query else seek
-    else:
-        directions = [direction for _, direction in keys]
 
     cursor = yield collection.find(
         query,
         filter_fields,
-        sort=[(field, direction) for (field, _), direction in zip(keys, directions, strict=True)],
+        sort=page_sort,
         limit=size + 1,
         **kwargs,
     )

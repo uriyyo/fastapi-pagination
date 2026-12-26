@@ -1,7 +1,8 @@
 from typing import Any
+from uuid import UUID, uuid4
 
 import pytest
-from beanie import Document, init_beanie
+from beanie import Document, PydanticObjectId, SortDirection, init_beanie
 from fastapi import HTTPException, status
 from pydantic import BaseModel, Field
 from pymongo import AsyncMongoClient
@@ -305,6 +306,102 @@ class TestBeanieAggregateIncludeTotal:
         assert page.total is None
         assert all(item["flag"] for item in page.items)
         assert len(page.items) == 10
+
+
+class _SortedDoc(Document):
+    group: str = "x"
+    rank: int | None = None
+    tag: UUID = Field(default_factory=uuid4)
+
+    class Settings:
+        name = "cursor_sorted"
+
+
+class _Rank(BaseModel):
+    rank: int | None
+
+
+async def _walk(query, *, size=3, **kwargs):
+    """Follow ``next_page`` to the end, then ``previous_page`` to the start."""
+    pages = [await apaginate(query, CursorParams(size=size), **kwargs)]
+    while cursor := pages[-1].next_page:
+        pages.append(await apaginate(query, CursorParams(size=size, cursor=cursor), **kwargs))
+
+    back = [pages[-1]]
+    while cursor := back[0].previous_page:
+        back.insert(0, await apaginate(query, CursorParams(size=size, cursor=cursor), **kwargs))
+
+    return [item for page in pages for item in page.items], [item for page in back for item in page.items]
+
+
+@mongodb_test
+class TestBeanieCursorSort:
+    @async_fixture(scope="session", loop_scope="session")
+    async def database(self, database_url):
+        async with AsyncMongoClient(database_url) as client:
+            await init_beanie(database=client.test, document_models=[_SortedDoc])
+            yield
+            await _SortedDoc.get_pymongo_collection().drop()
+
+    @async_fixture(loop_scope="session")
+    async def docs(self, database):
+        await _SortedDoc.delete_all()
+        ranks = [5, None, 2, 9, 2, 0, None, 7, 2, 4]
+        # inserted in the reverse order of ids, so the natural order is not the order of ids
+        ids = [PydanticObjectId(f"{i:024x}") for i in range(len(ranks), 0, -1)]
+        docs = [_SortedDoc(id=id_, rank=rank) for id_, rank in zip(ids, ranks, strict=True)]
+        await _SortedDoc.insert_many(docs)
+        return docs
+
+    @pytest.mark.parametrize(
+        ("sort", "key", "reverse"),
+        [
+            (None, lambda doc: doc.id, False),
+            ("-_id", lambda doc: doc.id, True),
+            ("rank", lambda doc: (doc.rank is not None, doc.rank, doc.id), False),
+            ("-rank", lambda doc: (doc.rank is not None, doc.rank, doc.id), True),
+            ([("group", SortDirection.ASCENDING), ("tag", SortDirection.DESCENDING)], lambda doc: doc.tag.bytes, True),
+        ],
+        ids=["no-sort", "id-desc", "asc", "desc", "many-keys"],
+    )
+    @pytest.mark.parametrize("on_query", [True, False], ids=["query", "argument"])
+    @pytest.mark.asyncio(loop_scope="session")
+    async def test_every_document_once_in_order(self, docs, sort, key, reverse, on_query):
+        expected = [doc.id for doc in sorted(docs, key=key, reverse=reverse)]
+
+        if on_query:
+            forward, back = await _walk(_SortedDoc.find().sort(sort))
+        else:
+            forward, back = await _walk(_SortedDoc, sort=sort)
+
+        assert [doc.id for doc in forward] == expected
+        assert [doc.id for doc in back] == expected
+
+    @pytest.mark.asyncio(loop_scope="session")
+    async def test_keeps_filter_and_sort_of_query(self, docs):
+        query = _SortedDoc.find(_SortedDoc.rank == 2)
+
+        forward, _ = await _walk(query, size=1, sort="-_id")
+
+        assert [doc.id for doc in forward] == sorted((doc.id for doc in docs if doc.rank == 2), reverse=True)
+        assert query.sort_expressions == []
+
+    @pytest.mark.asyncio(loop_scope="session")
+    async def test_projection(self, docs):
+        forward, _ = await _walk(_SortedDoc, sort="-rank", projection_model=_Rank)
+        assert forward == [_Rank(rank=rank) for rank in [9, 7, 5, 4, 2, 2, 2, 0, None, None]]
+
+        with pytest.raises(ValueError, match="projection must return group in full"):
+            await apaginate(_SortedDoc, CursorParams(size=3), sort="group", projection_model=_Rank)
+
+    @pytest.mark.asyncio(loop_scope="session")
+    async def test_rejects_cursor_of_another_sort(self, docs):
+        page = await apaginate(_SortedDoc, CursorParams(size=3), sort="rank")
+
+        with pytest.raises(HTTPException) as exc_info:
+            await apaginate(_SortedDoc, CursorParams(size=3, cursor=page.next_page), sort="-rank")
+
+        assert exc_info.value.status_code == status.HTTP_400_BAD_REQUEST
 
 
 @pytest.mark.parametrize("cursor", ["not-an-object-id", "prev_not-an-object-id"])
