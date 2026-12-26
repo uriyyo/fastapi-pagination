@@ -47,6 +47,9 @@ def _resolve_sort(sort: Sequence[Any] | str | None) -> list[tuple[str, int]]:
                 field, direction = entry
                 keys.append((field, direction))
 
+    # same as MongoDB, the last direction of a repeated field wins
+    keys = [*dict(keys).items()]
+
     if not any(field == _ID for field, _ in keys):
         tie_direction = keys[-1][1] if keys else ASCENDING
         keys.append((_ID, tie_direction))

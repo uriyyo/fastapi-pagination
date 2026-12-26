@@ -387,6 +387,15 @@ class TestBeanieCursorSort:
         assert query.sort_expressions == []
 
     @pytest.mark.asyncio(loop_scope="session")
+    async def test_argument_overrides_direction_of_query_sort(self, docs):
+        expected, _ = await _walk(_SortedDoc, sort="-rank")
+
+        forward, back = await _walk(_SortedDoc.find().sort("rank"), sort="-rank")
+
+        assert [doc.id for doc in forward] == [doc.id for doc in expected]
+        assert [doc.id for doc in back] == [doc.id for doc in expected]
+
+    @pytest.mark.asyncio(loop_scope="session")
     async def test_projection(self, docs):
         forward, _ = await _walk(_SortedDoc, sort="-rank", projection_model=_Rank)
         assert forward == [_Rank(rank=rank) for rank in [9, 7, 5, 4, 2, 2, 2, 0, None, None]]

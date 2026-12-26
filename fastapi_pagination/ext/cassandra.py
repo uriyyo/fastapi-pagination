@@ -12,13 +12,36 @@ from fastapi import HTTPException, status
 
 from fastapi_pagination.api import apply_items_transformer, create_page
 from fastapi_pagination.bases import AbstractParams
-from fastapi_pagination.types import SyncAdditionalData, SyncItemsTransformer
+from fastapi_pagination.types import Cursor, SyncAdditionalData, SyncItemsTransformer
 from fastapi_pagination.utils import sync_resolve_additional_data, verify_params
 
 T = TypeVar("T", bound=Mapping[str, Any])
 
-# The prefix alone is a non-empty cursor for the first page.
-_FIRST_PAGE = b"cassandra:v1"
+# Followed by paging states of the visited pages, the first page has an empty one.
+_PREFIX = b"cassandra:v1:"
+# Keeps the cursor short enough for a URL.
+_MAX_STATES = 20
+
+
+def _decode_states(cursor: Cursor | None) -> tuple[list[bytes], bytes | None]:
+    """Return the encoded states and the decoded state of the current page."""
+    cursor = cursor or _PREFIX
+    if isinstance(cursor, str):
+        cursor = cursor.encode()
+
+    invalid_cursor = HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid cursor value")
+    if not cursor.startswith(_PREFIX):
+        raise invalid_cursor
+
+    states = cursor.removeprefix(_PREFIX).split(b":")
+    try:
+        return states, b64decode(states[-1], validate=True) or None
+    except Base64Error:
+        raise invalid_cursor from None
+
+
+def _encode_states(states: list[bytes]) -> bytes | None:
+    return _PREFIX + b":".join(states[-_MAX_STATES:]) if states else None
 
 
 def paginate(
@@ -39,24 +62,7 @@ def paginate(
     )
     conn = connection.get_connection()
 
-    history = raw_params.cursor
-    if isinstance(history, str):
-        history = history.encode()
-
-    previous = None
-    if history is None or history == _FIRST_PAGE:
-        history = _FIRST_PAGE
-        paging_state = None
-    elif history.startswith(_FIRST_PAGE + b":"):
-        previous, _, state = history.rpartition(b":")
-        try:
-            paging_state = b64decode(state, validate=True)
-        except Base64Error:
-            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid cursor value") from None
-    else:
-        # Legacy cursors contain only the driver's forward paging state.
-        paging_state = history
-        history = None
+    states, paging_state = _decode_states(raw_params.cursor)
 
     cursor = conn.session.execute(
         stmt,
@@ -65,10 +71,11 @@ def paginate(
     )
     items = cursor.current_rows
     resolved_additional_data = sync_resolve_additional_data(items, additional_data)
-    next_ = cursor.paging_state
-    if history is not None and next_ is not None:
-        next_ = history + b":" + b64encode(next_)
-    resolved_additional_data: dict[str, Any] = {**resolved_additional_data, "next_": next_, "previous": previous}
+    resolved_additional_data: dict[str, Any] = {
+        **resolved_additional_data,
+        "next_": _encode_states([*states, b64encode(cursor.paging_state)]) if cursor.paging_state else None,
+        "previous": _encode_states(states[:-1]),
+    }
     t_items = apply_items_transformer(items, transformer)
 
     return create_page(
