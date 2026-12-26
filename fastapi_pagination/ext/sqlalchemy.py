@@ -347,6 +347,24 @@ def _limit_offset_flow(
     return items
 
 
+def _can_inline_count(query: Select) -> bool:
+    """Return whether *inline_count* can be embedded without changing the selected rows.
+
+    A window function ignores LIMIT/OFFSET of the query. The subquery used for DISTINCT
+    has no ORDER BY, and entities selected from it do not match the loader options.
+    """
+    if query._limit_clause is not None or query._offset_clause is not None:
+        return False
+    if not query._distinct:
+        return True
+    if query._distinct_on or query._with_options:
+        return False
+
+    return _get_orm_entity(query) is not None or all(
+        desc["expr"] is not desc.get("entity") for desc in query.column_descriptions
+    )
+
+
 def _apply_inline_count(query: Select, inline_count: ColumnElement[int]) -> Select:
     """Return *query* with *inline_count* embedded as an extra labeled column.
 
@@ -429,7 +447,8 @@ def _sqlalchemy_inline_count_flow(
 
     params_obj, raw_params = verify_params(params, "limit-offset")
 
-    enriched_query = _apply_inline_count(query, inline_count) if raw_params.include_total else query
+    use_inline_count = raw_params.include_total and _can_inline_count(query)
+    enriched_query = _apply_inline_count(query, inline_count) if use_inline_count else query
 
     paginated_query = create_paginate_query(enriched_query, raw_params)
     result = yield conn.execute(
@@ -443,11 +462,11 @@ def _sqlalchemy_inline_count_flow(
 
     total: int | None = None
     if raw_params.include_total:
-        if result:
+        if result and use_inline_count:
             total = _extract_inline_count_total(result)
         else:
-            # No rows returned: the offset is likely past the end of the result set.
-            # The inline count cannot be extracted, so fall back to a separate query.
+            # The query does not support the inline count, or no rows returned: the offset is
+            # likely past the end of the result set. Fall back to a separate query.
             total = yield from _total_flow(
                 query,
                 conn,
@@ -457,7 +476,7 @@ def _sqlalchemy_inline_count_flow(
                 execute_options=execute_options,
             )
 
-    items = _strip_inline_count(result) if raw_params.include_total else result
+    items = _strip_inline_count(result) if use_inline_count else result
     items = _unwrap_items(items, query, unwrap_mode)
 
     resolved_additional_data = yield from additional_data_flow(result, additional_data)

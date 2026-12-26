@@ -4,7 +4,7 @@ from typing import Any
 
 import pytest
 from fastapi import Depends, HTTPException, status
-from sqlalchemy import bindparam, func, select, text
+from sqlalchemy import bindparam, event, func, select, text
 from sqlalchemy.exc import InvalidRequestError, SADeprecationWarning, StatementError
 from sqlalchemy.orm import scoped_session, selectinload, sessionmaker
 
@@ -474,6 +474,56 @@ class TestSQLAlchemyInlineCount:
 
         ids = [item.id for item in page_asc.items]
         assert ids == sorted(ids), "Items must be returned in ascending id order"
+
+    def test_inline_count_distinct_runs_single_query(self, sa_session, sa_user):
+        statements = []
+
+        def listener(conn, cursor, statement, *_):
+            statements.append(statement)
+
+        queries = [select(sa_user), select(sa_user.name), select(sa_user.id, sa_user.name)]
+
+        with closing(sa_session()) as session, set_page(Page[Any]):
+            event.listen(session.get_bind(), "before_cursor_execute", listener)
+            try:
+                for query in queries:
+                    paginate(session, query.distinct(), params=Params(size=5), inline_count=func.count().over())
+            finally:
+                event.remove(session.get_bind(), "before_cursor_execute", listener)
+
+        assert len(statements) == len(queries)
+
+    def test_inline_count_distinct_keeps_loader_options(self, sa_session, sa_user, sa_order, entities):
+        query = select(sa_user).join(sa_order).distinct().order_by(sa_user.id).options(selectinload(sa_user.orders))
+
+        with closing(sa_session()) as session, set_page(Page[Any]):
+            page = paginate(session, query, params=Params(size=5), inline_count=func.count().over())
+
+        assert page.total == len(entities)
+        assert all(item.orders for item in page.items)
+
+    def test_inline_count_distinct_with_limit(self, sa_session, sa_user):
+        query = select(sa_user).distinct().order_by(sa_user.id.desc()).limit(3)
+
+        with closing(sa_session()) as session, set_page(Page[Any]):
+            expected = paginate(session, query, params=Params(size=3))
+            page = paginate(session, query, params=Params(size=3), inline_count=func.count().over())
+
+        assert page.total == expected.total
+        assert page.items == expected.items
+
+    def test_inline_count_distinct_on(self, sa_session, sa_user, sa_order, db_type):
+        if db_type != "postgres":
+            pytest.skip("DISTINCT ON is supported only by PostgreSQL")
+
+        query = select(sa_order).distinct(sa_order.user_id).order_by(sa_order.user_id, sa_order.id.desc())
+
+        with closing(sa_session()) as session, set_page(Page[Any]):
+            expected = paginate(session, query, params=Params(size=20))
+            page = paginate(session, query, params=Params(size=20), inline_count=func.count().over())
+
+        assert page.total == expected.total
+        assert page.items == expected.items
 
     def test_inline_count_legacy_query_new_style_raises(self, sa_session, sa_user):
         """paginate(conn, legacy_Query, inline_count=...) must raise TypeError."""
