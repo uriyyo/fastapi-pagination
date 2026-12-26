@@ -21,7 +21,7 @@ from fastapi_pagination.bases import AbstractPage, AbstractParams
 from fastapi_pagination.customization import ClsNamespace, PageCls, PageCustomizer
 from fastapi_pagination.pydantic import get_model_fields
 
-_link_field = Field(default=None, examples=["/api/v1/users?limit=1&offset1"])
+_link_field = Field(default=None, examples=["/api/v1/users?limit=1&offset=1"])
 
 
 class Links(BaseModel):
@@ -140,7 +140,10 @@ class BaseUseHeaderLinks(BaseLinksCustomizer[TPage_contra], ABC):
 
         if parts:
             rsp = response()
-            rsp.headers["Link"] = ", ".join(parts)
+            links_header = ", ".join(parts)
+            # keep Link headers set by the endpoint, a page can be validated more than once per request
+            if links_header not in rsp.headers.getlist("Link"):
+                rsp.headers.append("Link", links_header)
 
     def customize_page_ns(self, page_cls: PageCls, ns: ClsNamespace) -> None:
         prev_post_init = ns.get("model_post_init", page_cls.model_post_init)

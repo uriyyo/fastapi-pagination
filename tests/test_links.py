@@ -1,7 +1,7 @@
 from typing import Any
 
 import pytest
-from fastapi import Depends, FastAPI, Query, status
+from fastapi import Depends, FastAPI, Query, Response, status
 from fastapi.testclient import TestClient
 from pydantic import BaseModel
 
@@ -540,3 +540,26 @@ def test_revalidation_limit_offset():
             },
         },
     }
+
+
+@pytest.mark.parametrize(
+    "page_cls",
+    [PageDefaultLinks, PageLimitOffsetHeaderLinks],
+    ids=["default", "limit-offset"],
+)
+def test_header_links_keep_endpoint_link_header(page_cls):
+    app = FastAPI()
+    preload = '</style.css>; rel="preload"'
+
+    @app.get("/", response_model=page_cls[int])
+    async def route(response: Response):
+        response.headers["Link"] = preload
+        return paginate([*range(200)])
+
+    add_pagination(app)
+
+    first, *pagination_links = TestClient(app).get("/").headers.get_list("link")
+
+    assert first == preload
+    assert len(pagination_links) == 1
+    assert 'rel="next"' in pagination_links[0]
