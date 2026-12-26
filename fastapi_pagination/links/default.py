@@ -34,6 +34,7 @@ def resolve_default_links(_page: BasePage, /, only_path: bool | None = None) -> 
         next={"page": page + 1} if has_next else None,
         prev={"page": page - 1} if page is not None and page - 1 >= 1 else None,
         only_path=only_path,
+        params_cls=_page.__params_type__,
     )
 
 
