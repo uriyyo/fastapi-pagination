@@ -56,8 +56,13 @@ def paginate(
     assert not raw_params.include_total, "Cassandra does not support total count"
 
     query_filter = query_filter or {}
+    query = model.filter(**query_filter)
+    if isinstance(model, type):
+        # cqlengine adds LIMIT 10000 by default, it applies to all pages together
+        query = query.limit(None)
+
     stmt = SimpleStatement(
-        str(model.filter(**query_filter)),
+        str(query),
         fetch_size=raw_params.size,
     )
     conn = connection.get_connection()

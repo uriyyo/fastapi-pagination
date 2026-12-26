@@ -153,3 +153,19 @@ def test_paginate_limits_history(monkeypatch):
     assert back == [*range(total - 1, total - 1 - cassandra_ext._MAX_STATES, -1)]
 
     assert fetch(page.next_page).items == [back[-1] + 1]
+
+
+@pytest.mark.parametrize(
+    ("query", "limit"),
+    [(User, ""), (User.objects().limit(5), " LIMIT 5")],
+    ids=["model", "query-with-limit"],
+)
+def test_paginate_has_no_default_limit(monkeypatch, query, limit):
+    execute = MagicMock(return_value=MagicMock(current_rows=[], paging_state=None))
+    monkeypatch.setattr(connection, "get_connection", lambda *_: MagicMock(session=MagicMock(execute=execute)))
+
+    with set_page(CursorPage):
+        paginate(query, {"group": "GC"}, CursorPage.__params_type__(size=1))
+
+    (stmt,) = execute.call_args.args
+    assert stmt.query_string.endswith(f'"group" = %(0)s{limit}')
