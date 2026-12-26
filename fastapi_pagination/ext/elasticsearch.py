@@ -23,8 +23,8 @@ def _cursor_flow(
 ) -> CursorFlow:
     response: Any
     if not raw_params.cursor:
-        response = yield query.params(scroll="1m").extra(size=raw_params.size).execute()
-        items = response.hits
+        response = yield query.using(conn).params(scroll="1m").extra(size=raw_params.size).execute()
+        items = [hit.to_dict() for hit in response.hits]
         next_ = response._scroll_id
     else:
         response = yield conn.scroll(scroll_id=cast(str, raw_params.cursor), scroll="1m")
