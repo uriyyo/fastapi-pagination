@@ -1,9 +1,10 @@
 from unittest.mock import MagicMock
 
 import pytest
+from elasticsearch import BadRequestError, NotFoundError
 from elasticsearch.dsl import Document, Keyword, Search, Text
 from elasticsearch.dsl.response import Response
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
 from fastapi.testclient import TestClient
 
 from fastapi_pagination import add_pagination, set_page
@@ -78,3 +79,25 @@ def test_cursor_pages_return_same_items(query):
 
     assert first.items == [source]
     assert second.items == [source]
+
+
+def test_cursor_has_no_next_page_when_nothing_left():
+    conn = MagicMock()
+    conn.scroll.return_value = {"_scroll_id": "scroll-1", "hits": {"hits": []}}
+
+    with set_page(CursorPage):
+        page = paginate(conn, Search(index="items"), CursorParams(cursor=CursorParams().encode_cursor("scroll-1")))
+
+    assert page.items == []
+    assert page.next_page is None
+
+
+@pytest.mark.parametrize("error", [NotFoundError, BadRequestError], ids=["expired", "malformed"])
+def test_cursor_invalid(error):
+    conn = MagicMock()
+    conn.scroll.side_effect = error("error", MagicMock(), {})
+
+    with set_page(CursorPage), pytest.raises(HTTPException) as exc_info:
+        paginate(conn, Search(index="items"), CursorParams(cursor=CursorParams().encode_cursor("scroll-1")))
+
+    assert exc_info.value.status_code == 400

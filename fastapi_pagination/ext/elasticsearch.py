@@ -5,8 +5,9 @@ __all__ = [
 from functools import partial
 from typing import Any, cast
 
-from elasticsearch import Elasticsearch
+from elasticsearch import BadRequestError, Elasticsearch, NotFoundError
 from elasticsearch.dsl import Search
+from fastapi import HTTPException, status
 
 from fastapi_pagination.bases import AbstractParams, CursorRawParams
 from fastapi_pagination.config import Config
@@ -28,12 +29,17 @@ def _cursor_flow(
         # parsed ``Document`` hits drop empty fields
         response = response.to_dict()
     else:
-        response = yield conn.scroll(scroll_id=cast(str, raw_params.cursor), scroll="1m")
+        try:
+            response = yield conn.scroll(scroll_id=cast(str, raw_params.cursor), scroll="1m")
+        except (BadRequestError, NotFoundError):
+            # malformed or expired scroll id
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid cursor value") from None
         next_ = response.get("_scroll_id")
 
     items = [item.get("_source") for item in response["hits"]["hits"]]
 
-    return items, {"next_": next_}
+    # scroll id is returned even when there is nothing left to scroll
+    return items, {"next_": next_ if items else None}
 
 
 def paginate(
