@@ -81,6 +81,22 @@ class TestPiccolo(BasePaginationTestSuite):
 
 
 @pytest.mark.asyncio(loop_scope="session")
+async def test_filtered_query_several_pages(engine):
+    await User.delete(force=True)
+    await User.insert(*(User(name=f"name-{i % 5}") for i in range(30)))
+    query = User.select().where(User.name.is_in(["name-1", "name-2"])).order_by(User.id)
+
+    with set_page(Page[Any]):
+        first = await apaginate(query, Params(page=1, size=4))
+        second = await apaginate(query, Params(page=2, size=4))
+
+    items = await query
+    assert first.total == second.total == len(items) == 12
+    assert first.items == items[:4]
+    assert second.items == items[4:8]
+
+
+@pytest.mark.asyncio(loop_scope="session")
 async def test_filtered_query(engine):
     await User.delete(force=True)
     await User.insert(*(User(name=f"name-{i % 5}") for i in range(30)))
