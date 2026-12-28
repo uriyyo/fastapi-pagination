@@ -13,13 +13,14 @@ __all__ = [
 from collections import namedtuple
 from collections.abc import Mapping, Sequence
 from contextlib import suppress
+from dataclasses import replace
 from functools import partial
 from typing import TYPE_CHECKING, Any, Generic, Literal, TypeAlias, TypeVar, TypeVarTuple, cast, overload
 
 from fastapi import HTTPException, status
 from sqlalchemy import func, select, text
 from sqlalchemy.engine import Connection
-from sqlalchemy.exc import InvalidRequestError
+from sqlalchemy.exc import CompileError, InvalidRequestError
 from sqlalchemy.orm import Query, Session, aliased, scoped_session
 from sqlalchemy.sql import CompoundSelect, Select
 from sqlalchemy.sql.elements import ColumnElement, TextClause
@@ -240,13 +241,36 @@ def _replace_text(query: TextClause, new_text: str) -> TextClause:
     return text(new_text).bindparams(*query._bindparams.values())
 
 
+def _keep_query_limits(query: Select | CompoundSelect, params: RawParams) -> RawParams:
+    """Move the page inside the rows that *query* selects with its own LIMIT and OFFSET.
+
+    Setting LIMIT/OFFSET on a query replaces the values it already has, while
+    the total is counted with them.
+    """
+    try:
+        query_limit, query_offset = query._limit, query._offset
+    except CompileError:  # not plain integers, e.g. bindparam()
+        return params
+
+    limit, offset = params.limit, params.offset
+
+    if query_limit is not None:
+        rows_left = max(query_limit - (offset or 0), 0)
+        limit = rows_left if limit is None else min(limit, rows_left)
+
+    if query_offset is not None:
+        offset = query_offset + (offset or 0)
+
+    return replace(params, limit=limit, offset=offset)
+
+
 def create_paginate_query(query: Selectable, params: AnyParams) -> Selectable:
     if isinstance(query, TextClause):
         return _replace_text(query, _create_paginate_query_from_text(query.text, params))
     if isinstance(query, FromStatement):
         return _paginate_from_statement(query, params)
 
-    return generic_query_apply_params(query, _unwrap_params(params))
+    return generic_query_apply_params(query, _keep_query_limits(query, _unwrap_params(params)))
 
 
 def create_count_query(query: Selectable, *, use_subquery: bool = True) -> Selectable:
@@ -254,6 +278,10 @@ def create_count_query(query: Selectable, *, use_subquery: bool = True) -> Selec
         return _replace_text(query, _create_count_query_from_text(query.text))
     if isinstance(query, FromStatement):
         return create_count_query(cast("Selectable", query.element))
+
+    # without a subquery, LIMIT/OFFSET would apply to the single row with the count
+    if query._limit_clause is not None or query._offset_clause is not None:
+        use_subquery = True
 
     query = query.order_by(None)
 

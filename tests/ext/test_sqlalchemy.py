@@ -4,14 +4,15 @@ from typing import Any
 
 import pytest
 from fastapi import Depends, HTTPException, status
-from sqlalchemy import bindparam, func, select, text
+from sqlalchemy import bindparam, func, select, text, union_all
 from sqlalchemy.exc import InvalidRequestError, SADeprecationWarning, StatementError
 from sqlalchemy.orm import scoped_session, selectinload, sessionmaker
 
 from fastapi_pagination import Page, Params, set_page, set_params
+from fastapi_pagination.bases import RawParams
 from fastapi_pagination.cursor import CursorPage, CursorParams, encode_cursor
 from fastapi_pagination.customization import CustomizedPage, UseAdditionalFields, UseQuotedCursor
-from fastapi_pagination.ext.sqlalchemy import apaginate, create_count_query, paginate
+from fastapi_pagination.ext.sqlalchemy import apaginate, create_count_query, create_paginate_query, paginate
 from tests.base import BasePaginationTestSuite, SuiteBuilder, async_sync_testsuite, sync_testsuite
 from tests.ext.utils import is_sqlalchemy20
 from tests.schemas import UserOut, UserWithoutIDOut
@@ -75,6 +76,70 @@ def test_create_count_query_without_deprecated_loader(sa_user, use_subquery):
         count_query = create_count_query(query, use_subquery=use_subquery)
 
     assert "count(*)" in str(count_query)
+
+
+class TestSQLAlchemyQueryLimits:
+    @pytest.mark.parametrize("subquery_count", [True, False])
+    @pytest.mark.parametrize(
+        "limits",
+        [
+            {"limit": 12},
+            {"offset": 5},
+            {"limit": 12, "offset": 5},
+            {"limit": 0},
+        ],
+        ids=str,
+    )
+    def test_pages_have_only_rows_of_query(self, sa_session, sa_user, limits, subquery_count):
+        query = select(sa_user.id).order_by(sa_user.id).limit(limits.get("limit")).offset(limits.get("offset"))
+
+        with closing(sa_session()) as session, set_page(Page[Any]):
+            expected = session.execute(query).all()
+            pages = [
+                paginate(session, query, params=Params(page=page, size=10), subquery_count=subquery_count)
+                for page in range(1, len(expected) // 10 + 3)
+            ]
+
+        assert {page.total for page in pages} == {len(expected)}
+        assert [item for page in pages for item in page.items] == expected
+
+    def test_compound_select(self, sa_session, sa_user):
+        query = union_all(select(sa_user.id), select(sa_user.id)).order_by("id").limit(7)
+
+        with closing(sa_session()) as session, set_page(Page[Any]):
+            expected = session.execute(query).all()
+            page = paginate(session, query, params=Params(size=10), unique=False)
+
+        assert page.total == len(page.items) == 7
+        assert page.items == expected
+
+    def test_legacy_query(self, sa_session, sa_user):
+        with closing(sa_session()) as session, set_page(Page[Any]):
+            query = session.query(sa_user).order_by(sa_user.id).limit(7)
+            page = paginate(query, params=Params(page=2, size=5))
+
+        assert page.total == 7
+        assert [item.id for item in page.items] == [item.id for item in query.all()][5:]
+
+    @pytest.mark.parametrize(
+        ("params", "expected"),
+        [
+            (RawParams(), (12, 5)),
+            (RawParams(limit=50), (12, 5)),
+            (RawParams(limit=5, offset=10), (2, 15)),
+            (RawParams(limit=5, offset=20), (0, 25)),
+            (RawParams(offset=4), (8, 9)),
+        ],
+    )
+    def test_create_paginate_query(self, sa_user, params, expected):
+        query = create_paginate_query(select(sa_user).limit(12).offset(5), params)
+
+        assert (query._limit, query._offset) == expected
+
+    def test_create_paginate_query_with_non_integer_limit(self, sa_user):
+        query = create_paginate_query(select(sa_user).limit(bindparam("n")), RawParams(limit=5, offset=10))
+
+        assert (query._limit, query._offset) == (5, 10)
 
 
 class TestSQLAlchemyUnwrap:
