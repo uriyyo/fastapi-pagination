@@ -33,6 +33,12 @@ def connection():
         f"{QUERY}; \n\t",
         "SELECT id FROM items WHERE '; --' = '; --' ORDER BY id",
         f"{QUERY} /* newest first */",
+        f"{QUERY}; -- newest first",
+        f"{QUERY}; /* newest first */",
+        f"{QUERY};\n-- newest first",
+        f"{QUERY}; -- comment ending with ;",
+        f"{QUERY} /* ; */; -- newest first",
+        "SELECT id FROM items WHERE ';' = ';' ORDER BY id; -- newest first",
     ],
 )
 class TestRawSQL:
@@ -65,3 +71,16 @@ class TestRawSQL:
         assert page.items == [2, 3]
         assert page.total == 7
         assert page.pages == 4
+
+
+@pytest.mark.parametrize(
+    ("query", "expected"),
+    [
+        (f"{QUERY} -- comment ending with ;", f"{QUERY} -- comment ending with ;"),
+        (f"{QUERY}; -- comment ending with ;", f"{QUERY} -- comment ending with ;"),
+        (f"{QUERY}; /* comment ending with ; */", f"{QUERY} /* comment ending with ; */"),
+        ("SELECT ';' -- comment", "SELECT ';' -- comment"),
+    ],
+)
+def test_semicolons_inside_comments_and_literals_are_kept(query, expected):
+    assert create_paginate_query_from_text(query, RawParams()) == expected
