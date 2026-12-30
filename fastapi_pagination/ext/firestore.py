@@ -40,7 +40,8 @@ def _apply_cursor(
     if snapshot is not None:
         query = query.start_after(snapshot)
     if params.size is not None:
-        query = query.limit(params.size)
+        # fetch one extra document to know whether a next page exists
+        query = query.limit(params.size + 1)
     return query
 
 
@@ -107,7 +108,8 @@ def _cursor_flow(
     query = _apply_cursor(query, raw_params, snapshot)  # type: ignore[ty:invalid-argument-type]
     items = yield query.get(transaction=transaction)  # type: ignore[ty:invalid-argument-type]
 
-    if items:
+    if raw_params.size is not None and len(items) > raw_params.size:
+        items = items[: raw_params.size]
         return items, {"next_": items[-1].id}
 
     return items, None
