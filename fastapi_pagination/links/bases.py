@@ -94,7 +94,10 @@ def create_links(
 
     req = request()
     # ASGI exposes a decoded path. Quote it once for both URI references and Link headers.
-    url = req.url.replace(path=quote(req.scope["path"], safe="/:@!$&'()*+,;="))
+    # scope["path"] does not include root_path, but request.url does, so the
+    # prefix has to be put back or links lose it behind a proxy / Mount.
+    path = req.scope.get("root_path", "") + req.scope["path"]
+    url = req.url.replace(path=quote(path, safe="/:@!$&'()*+,;="))
 
     return Links(
         self=_resolve_path(url, only_path=only_path),

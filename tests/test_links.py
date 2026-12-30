@@ -563,3 +563,33 @@ def test_header_links_keep_endpoint_link_header(page_cls):
     assert first == preload
     assert len(pagination_links) == 1
     assert 'rel="next"' in pagination_links[0]
+
+
+@pytest.mark.parametrize("only_path", [True, False], ids=["relative", "absolute"])
+def test_links_include_root_path(only_path):
+    page = CustomizedPage[
+        BasePage[int],
+        UseLinks(only_path=only_path),
+        UseHeaderLinks(only_path=only_path),
+    ]
+    app = FastAPI()
+
+    @app.get("/items", response_model=page)
+    async def route():
+        return paginate([*range(200)])
+
+    add_pagination(app)
+
+    with TestClient(app, root_path="/api/v1") as client:
+        response = client.get("/items?page=2")
+
+        prefix = "/api/v1" if only_path else "http://testserver/api/v1"
+        assert response.json()["links"] == {
+            "self": f"{prefix}/items?page=2",
+            "first": f"{prefix}/items?page=1",
+            "last": f"{prefix}/items?page=4",
+            "next": f"{prefix}/items?page=3",
+            "prev": f"{prefix}/items?page=1",
+        }
+        assert response.links["next"]["url"] == f"{prefix}/items?page=3"
+        assert response.links["prev"]["url"] == f"{prefix}/items?page=1"
