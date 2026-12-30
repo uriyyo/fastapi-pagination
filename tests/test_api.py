@@ -512,3 +512,102 @@ def test_custom_params_body_fields() -> None:
     schema = client.get("/openapi.json").json()["paths"]["/"]["post"]
     assert "parameters" not in schema
     assert "requestBody" in schema
+
+
+def test_custom_params_plain_field_sequence_is_query_param() -> None:
+    class CustomParams(BaseModel, AbstractParams):
+        page: int = Query(1, ge=1)
+        size: int = Query(10, ge=1, le=100)
+        tags: list[str] = Field(default_factory=list, alias="tag", description="Tags", max_length=2)
+        ids: list[int] | None = Field(default=None)
+
+        def to_raw_params(self) -> RawParams:
+            return RawParams(limit=self.size, offset=self.size * (self.page - 1))
+
+    class CustomPage(AbstractPage[int]):
+        items: Sequence[int]
+        tags: list[str]
+        ids: list[int] | None
+
+        __params_type__ = CustomParams
+
+        @classmethod
+        def create(cls, items: Sequence[int], params: AbstractParams, **kwargs: Any) -> "CustomPage":
+            assert isinstance(params, CustomParams)
+            return cls(items=items, tags=params.tags, ids=params.ids)
+
+    app = FastAPI()
+
+    @app.get("/", response_model=CustomPage)
+    async def route() -> Any:
+        return paginate(list(range(50)))
+
+    add_pagination(app)
+    client = TestClient(app)
+
+    rsp = client.get("/", params={"tag": ["a", "b"], "ids": [1, 2]})
+    assert rsp.status_code == status.HTTP_200_OK
+    assert rsp.json() == {"items": list(range(10)), "tags": ["a", "b"], "ids": [1, 2]}
+
+    rsp = client.get("/")
+    assert rsp.status_code == status.HTTP_200_OK
+    assert rsp.json() == {"items": list(range(10)), "tags": [], "ids": None}
+
+    # constraints from the field must still be applied
+    assert client.get("/", params={"tag": ["a", "b", "c"]}).status_code == status.HTTP_422_UNPROCESSABLE_CONTENT
+
+    schema = client.get("/openapi.json").json()["paths"]["/"]["get"]
+    assert "requestBody" not in schema
+    assert [(p["name"], p["in"], p["required"]) for p in schema["parameters"]] == [
+        ("page", "query", False),
+        ("size", "query", False),
+        ("tag", "query", False),
+        ("ids", "query", False),
+    ]
+    tag_param = schema["parameters"][2]
+    assert tag_param["description"] == "Tags"
+    assert tag_param["schema"]["maxItems"] == 2
+
+
+def test_custom_params_plain_field_required_sequence_is_query_param() -> None:
+    class CustomParams(BaseModel, AbstractParams):
+        page: int = Query(1, ge=1)
+        size: int = Query(10, ge=1, le=100)
+        ids: list[int] = Field(..., min_length=1)
+
+        def to_raw_params(self) -> RawParams:
+            return RawParams(limit=self.size, offset=self.size * (self.page - 1))
+
+    class CustomPage(AbstractPage[int]):
+        items: Sequence[int]
+        ids: list[int]
+
+        __params_type__ = CustomParams
+
+        @classmethod
+        def create(cls, items: Sequence[int], params: AbstractParams, **kwargs: Any) -> "CustomPage":
+            assert isinstance(params, CustomParams)
+            return cls(items=items, ids=params.ids)
+
+    app = FastAPI()
+
+    @app.get("/", response_model=CustomPage)
+    async def route() -> Any:
+        return paginate(list(range(50)))
+
+    add_pagination(app)
+    client = TestClient(app)
+
+    rsp = client.get("/", params={"ids": [1, 2]})
+    assert rsp.status_code == status.HTTP_200_OK
+    assert rsp.json() == {"items": list(range(10)), "ids": [1, 2]}
+
+    assert client.get("/").status_code == status.HTTP_422_UNPROCESSABLE_CONTENT
+
+    schema = client.get("/openapi.json").json()["paths"]["/"]["get"]
+    assert "requestBody" not in schema
+    assert [(p["name"], p["in"], p["required"]) for p in schema["parameters"]] == [
+        ("page", "query", False),
+        ("size", "query", False),
+        ("ids", "query", True),
+    ]

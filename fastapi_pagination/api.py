@@ -25,10 +25,12 @@ from typing import (
     Literal,
     TypeVar,
     cast,
+    get_args,
+    get_origin,
     overload,
 )
 
-from fastapi import Depends, FastAPI, Request, Response
+from fastapi import Depends, FastAPI, Query, Request, Response
 from fastapi.dependencies.utils import _get_body_field as get_body_field
 from fastapi.dependencies.utils import _get_flat_body_params as get_flat_body_params
 from fastapi.dependencies.utils import (
@@ -44,7 +46,7 @@ from pydantic_core import PydanticUndefined
 from .bases import AbstractPage, AbstractParams, BaseAbstractPage
 from .errors import UninitializedConfigurationError
 from .types import AsyncItemsTransformer, ItemsTransformer, SyncItemsTransformer
-from .typing_utils import create_annotated_tp
+from .typing_utils import create_annotated_tp, remove_optional_from_tp
 from .utils import is_async_callable, unwrap_annotated
 
 T = TypeVar("T")
@@ -209,6 +211,17 @@ def apply_items_transformer(
     return async_wrapped(items) if async_ else items
 
 
+_SEQUENCE_TPS = (list, set, frozenset, tuple, Sequence)
+
+
+def _is_sequence_tp(tp: Any) -> bool:
+    tp = remove_optional_from_tp(tp)
+    if get_origin(tp) is Annotated:
+        tp = get_args(tp)[0]
+
+    return tp in _SEQUENCE_TPS or get_origin(tp) in _SEQUENCE_TPS
+
+
 def _create_params_dependency(
     params: type[TAbstractParams_co],
 ) -> Callable[[TAbstractParams_co], AsyncIterator[TAbstractParams_co]]:
@@ -253,6 +266,36 @@ def _create_params_dependency(
             field.default = PydanticUndefined
         else:
             param_default = inspect.Parameter.empty
+
+        if _is_sequence_tp(field.annotation):
+            # fastapi infers a request body for sequence types, so a plain Field(...)
+            # sequence would silently ignore query values; convert it to a query
+            # parameter, keeping the field metadata (alias, description, constraints)
+            query_kwargs: dict[str, Any] = {
+                attr: value
+                for attr in (
+                    "alias",
+                    "alias_priority",
+                    "validation_alias",
+                    "serialization_alias",
+                    "title",
+                    "description",
+                    "examples",
+                    "deprecated",
+                    "json_schema_extra",
+                    "strict",
+                )
+                if (value := getattr(field, attr, None)) is not None
+            }
+            if field.default_factory is not None:
+                query_kwargs["default_factory"] = field.default_factory
+
+            return inspect.Parameter(
+                name=name,
+                kind=inspect.Parameter.KEYWORD_ONLY,
+                annotation=create_annotated_tp(field.annotation, Query(**query_kwargs), *field.metadata),
+                default=param_default,
+            )
 
         return inspect.Parameter(
             name=name,
