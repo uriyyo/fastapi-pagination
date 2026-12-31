@@ -327,6 +327,23 @@ async def test_async_items_transformer():
     assert await apply_items_transformer([1, 2, 3], async_transformer, async_=True) == [2, 4, 6]
 
 
+@pytest.mark.asyncio(loop_scope="session")
+async def test_async_items_transformer_returning_awaitable():
+    async def double(items):
+        return [i * 2 for i in items]
+
+    assert await apply_items_transformer([1, 2, 3], lambda items: double(items), async_=True) == [2, 4, 6]
+    assert await apply_items_transformer([1, 2, 3], lambda items: [i * 2 for i in items], async_=True) == [2, 4, 6]
+
+
+def test_apply_items_transformer_sync_with_awaitable_returning_transformer():
+    async def double(items):
+        return [i * 2 for i in items]
+
+    with pytest.raises(ValueError, match=r"^apply_items_transformer called with async_=False but transformer is async$"):
+        apply_items_transformer([1, 2, 3], lambda items: double(items), async_=False)
+
+
 def test_no_exception_on_validation_error():
     app = FastAPI()
     client = TestClient(app)
