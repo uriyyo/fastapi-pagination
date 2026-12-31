@@ -19,12 +19,16 @@ from collections.abc import AsyncGenerator, AsyncIterator, Callable, Generator, 
 from contextlib import AbstractContextManager, ExitStack, asynccontextmanager, contextmanager, suppress
 from contextvars import ContextVar
 from copy import copy
+from types import UnionType
 from typing import (
     Annotated,
     Any,
     Literal,
     TypeVar,
+    Union,
     cast,
+    get_args,
+    get_origin,
     overload,
 )
 
@@ -313,16 +317,31 @@ def pagination_ctx(
 ParentT = TypeVar("ParentT", APIRouter, FastAPI)
 
 
+def _resolve_page_cls(tp: Any) -> type[AbstractPage[Any]] | None:
+    tp = unwrap_annotated(tp)
+
+    if lenient_issubclass(tp, BaseAbstractPage):
+        return cast(type[AbstractPage[Any]], tp)
+
+    if get_origin(tp) in (Union, UnionType):
+        page_types = [page_cls for arg in get_args(tp) if (page_cls := _resolve_page_cls(arg)) is not None]
+
+        # a union with a single page type (e.g. Page[int] | None) is unambiguous,
+        # with several page types it is not clear which params the route should get
+        if len(set(page_types)) == 1:
+            return page_types[0]
+
+    return None
+
+
 def _update_route(route: APIRoute) -> None:
     if any(hasattr(d.call, "__page_ctx_dep__") for d in route.dependant.dependencies):
         return
 
-    page_cls = unwrap_annotated(route.response_model)
+    cls = _resolve_page_cls(route.response_model)
 
-    if not lenient_issubclass(page_cls, BaseAbstractPage):
+    if cls is None:
         return
-
-    cls = cast(type[AbstractPage[Any]], page_cls)
     dep = Depends(pagination_ctx(cls, __page_ctx_dep__=True))
 
     route.dependencies.append(dep)

@@ -1,6 +1,6 @@
 from collections.abc import AsyncIterator, Sequence
 from contextlib import asynccontextmanager
-from typing import Annotated, Any, Generic, TypeVar
+from typing import Annotated, Any, Generic, TypeVar, Union
 
 import pytest
 from fastapi import Body, Depends, FastAPI, Query, Request, Response, status
@@ -359,6 +359,62 @@ def test_unwrap_annotated():
 
     rsp = client.get("/")
     assert rsp.status_code == status.HTTP_200_OK
+
+
+@pytest.mark.parametrize(
+    "response_model",
+    [
+        Page[int] | None,
+        Union[Page[int], None],  # noqa: UP007
+        Annotated[Page[int] | None, "my-metadata"],
+    ],
+    ids=["pipe-none", "typing-union-none", "annotated-pipe-none"],
+)
+def test_union_response_model_with_single_page(response_model: Any):
+    app = FastAPI()
+    client = TestClient(app)
+
+    @app.get(
+        "/",
+        response_model=response_model,
+    )
+    async def route(empty: bool = False):
+        return None if empty else paginate([1, 2, 3])
+
+    add_pagination(app)
+
+    rsp = client.get("/", params={"page": 2, "size": 2})
+    assert rsp.status_code == status.HTTP_200_OK
+    assert rsp.json() == {"items": [3], "total": 3, "page": 2, "size": 2, "pages": 2}
+
+    rsp = client.get("/", params={"empty": True})
+    assert rsp.status_code == status.HTTP_200_OK
+    assert rsp.json() is None
+
+
+def test_union_response_model_with_other_model():
+    class Error(BaseModel):
+        detail: str
+
+    app = FastAPI()
+    client = TestClient(app)
+
+    @app.get(
+        "/",
+        response_model=Page[int] | Error,
+    )
+    async def route(fail: bool = False):
+        return Error(detail="failed") if fail else paginate([1, 2, 3])
+
+    add_pagination(app)
+
+    rsp = client.get("/", params={"page": 2, "size": 2})
+    assert rsp.status_code == status.HTTP_200_OK
+    assert rsp.json() == {"items": [3], "total": 3, "page": 2, "size": 2, "pages": 2}
+
+    rsp = client.get("/", params={"fail": True})
+    assert rsp.status_code == status.HTTP_200_OK
+    assert rsp.json() == {"detail": "failed"}
 
 
 class TestLifespan:
