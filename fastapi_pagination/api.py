@@ -45,7 +45,7 @@ from .bases import AbstractPage, AbstractParams, BaseAbstractPage
 from .errors import UninitializedConfigurationError
 from .types import AsyncItemsTransformer, ItemsTransformer, SyncItemsTransformer
 from .typing_utils import create_annotated_tp
-from .utils import is_async_callable, unwrap_annotated
+from .utils import is_async_callable, is_coro, unwrap_annotated
 
 T = TypeVar("T")
 TAbstractParams_co = TypeVar("TAbstractParams_co", covariant=True, bound=AbstractParams)
@@ -197,16 +197,29 @@ def apply_items_transformer(
     if transformer is None:
         return async_wrapped(items) if async_ else items
 
-    is_coro = is_async_callable(transformer)
+    is_async = is_async_callable(transformer)
 
-    if is_coro and not async_:
+    if is_async and not async_:
         raise ValueError("apply_items_transformer called with async_=False but transformer is async")
 
-    if is_coro:
+    if is_async:
         return transformer(items)
 
-    items = transformer(items)  # type: ignore[ty:invalid-assignment]
-    return async_wrapped(items) if async_ else items
+    result = transformer(items)
+
+    # AsyncItemsTransformer also allows a plain callable returning an awaitable
+    # (e.g. ``lambda items: fetch(items)``), which is_async_callable cannot detect.
+    if is_coro(result):
+        if not async_:
+            close = getattr(result, "close", None)
+            if close is not None:
+                close()
+
+            raise ValueError("apply_items_transformer called with async_=False but transformer is async")
+
+        return result
+
+    return async_wrapped(result) if async_ else result
 
 
 def _create_params_dependency(
