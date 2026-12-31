@@ -78,3 +78,46 @@ def test_cursor_pages_return_same_items(query):
 
     assert first.items == [source]
     assert second.items == [source]
+
+
+@pytest.mark.parametrize(
+    ("hits", "size"),
+    [
+        ([{"_source": {"id": 1}}], 2),
+        ([], 1),
+    ],
+    ids=["partial-page", "empty-page"],
+)
+def test_cursor_last_page_has_no_next_page(hits, size):
+    conn = MagicMock()
+    query = MagicMock(spec=Search)
+    response = Response(
+        Search(),
+        {
+            "_scroll_id": "next",
+            "hits": {"total": {"value": len(hits)}, "hits": hits},
+        },
+    )
+    query.using.return_value.params.return_value.extra.return_value.execute.return_value = response
+
+    with set_page(CursorPage):
+        page = paginate(conn, query, CursorParams(size=size))
+
+    assert len(page.items) == len(hits)
+    assert page.next_page is None
+
+
+def test_cursor_empty_scroll_page_has_no_next_page():
+    conn = MagicMock()
+    conn.scroll.return_value = {"_scroll_id": "next", "hits": {"hits": []}}
+    query = MagicMock(spec=Search)
+
+    with set_page(CursorPage):
+        page = paginate(
+            conn,
+            query,
+            CursorParams(size=1, cursor=CursorParams().encode_cursor("scroll-1")),
+        )
+
+    assert page.items == []
+    assert page.next_page is None
