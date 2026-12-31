@@ -33,6 +33,10 @@ def _cursor_flow(
 
     items = [item.get("_source") for item in response["hits"]["hits"]]
 
+    # a partial (or empty) page is the last one, the scroll id would only lead to empty pages
+    if len(items) < raw_params.size:
+        next_ = None
+
     return items, {"next_": next_}
 
 
